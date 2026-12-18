@@ -1,0 +1,11 @@
+# Only the site and its source are public. Notes, reviews, originals and old versions stay local.
+/*
+!/.gitignore
+!/.github/
+!/README.md
+!/finance/
+!/src/
+/src/*
+!/src/*.js
+!/src/quant-league-2024q4.txt
+.DS_Store

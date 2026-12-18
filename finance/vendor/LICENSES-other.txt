@@ -1,0 +1,2 @@
+GSAP 3.15.1 (gsap, ScrollTrigger, SplitText): standard no-charge licence, https://gsap.com/standard-license
+OGL 1.0.11 (bundled in ../scene.js): Unlicense, https://github.com/oframe/ogl
