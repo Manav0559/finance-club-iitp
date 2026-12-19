@@ -1,0 +1,13 @@
+{
+  "name": "iitp-finance-club",
+  "deploy": {
+    "install": "npx --yes pnpm@11.25.0 install --frozen-lockfile",
+    "build": "npx --yes pnpm@11.25.0 run build:amplify",
+    "output_directory": ".amplify"
+  },
+  "backend": {
+    "auth": {
+      "emailAndPassword": { "enabled": false }
+    }
+  }
+}

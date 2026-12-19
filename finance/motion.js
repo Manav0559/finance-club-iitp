@@ -12,8 +12,8 @@ function intro(){
   const show=s=>window.fcIntro&&fcIntro(s),o={s:0};let at=0,k=0;
   const tl=gsap.timeline({onUpdate:()=>show(o.s),scrollTrigger:m.conditions.wide?{trigger:'.intro',start:'top 45%',end:'bottom bottom',scrub:.5}:{trigger:'.intro .shape',start:'top 70%',end:'top 130px',scrub:.5}});
   words.forEach(w=>{const h=w.matches('.hl')?w:w.querySelector('.hl'),end=/^come/.test(w.textContent);
-   tl.fromTo(w,{opacity:.34},{opacity:1,duration:2,ease:'none',immediateRender:true},at);
-   if(h){const ink=getComputedStyle(h).getPropertyValue('--ink').trim();tl.fromTo(h,{'--s':'0%',color:'#f1f5ff'},{'--s':'100%',color:ink,duration:3,ease:'none',immediateRender:true},at)}
+   tl.fromTo(w,{opacity:.76},{opacity:1,duration:2,ease:'none',immediateRender:true},at);
+   if(h){tl.fromTo(h,{scale:.98},{scale:1,duration:3,ease:'none',immediateRender:true},at)}
    if(h||end){tl.to(o,{s:++k,duration:6,ease:'none'},at);at+=h?9:1}else at+=1});
   tl.to({},{duration:6});show(0);
   return()=>show(5)});
@@ -21,7 +21,7 @@ function intro(){
 gsap.matchMedia().add('(prefers-reduced-motion:no-preference)',()=>{
  // Stages of a wing build themselves the first time they are seen
  root.classList.add('anim');
- const seen=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.closest('.panel').classList.add('go');seen.unobserve(e.target)}}),{threshold:.45});
+ const seen=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.closest('.panel').classList.add('go');seen.unobserve(e.target)}}),{threshold:.05});
  document.querySelectorAll('.path').forEach(p=>seen.observe(p));
  gsap.to({},{scrollTrigger:{trigger:'.hero',start:'top top',end:'bottom top',scrub:true,onUpdate:t=>window.fcScene&&fcScene.dive(t.progress)}});
  gsap.from('.hero h1,.hero .pitch',{y:40,opacity:0,duration:1.1,ease:'power3.out',stagger:.12,delay:.25});
@@ -41,11 +41,11 @@ gsap.matchMedia().add('(prefers-reduced-motion:no-preference) and (min-width:861
  const lenis=window.fcLenis=new Lenis({autoRaf:false,lerp:.11});
  const raf=t=>lenis.raf(t*1000);lenis.on('scroll',ScrollTrigger.update);gsap.ticker.add(raf);gsap.ticker.lagSmoothing(0);
  const jump=e=>{const a=e.target.closest('a[href^="#"]');if(!a||e.metaKey||e.ctrlKey||e.defaultPrevented)return;const t=$(a.hash);if(!t)return;e.preventDefault();
-  history.pushState(null,'',a.hash);t.tabIndex=-1;t.focus({preventScroll:true});lenis.scrollTo(t.getBoundingClientRect().top+scrollY-64,{duration:1.4})};
+  history.pushState(null,'',a.hash);t.tabIndex=-1;t.focus({preventScroll:true});lenis.scrollTo(t.getBoundingClientRect().top+scrollY-76,{duration:1.4})};
  document.addEventListener('click',jump);
  // Panels sink back as the next one covers them
  const panels=gsap.utils.toArray('.panel');
- if(matchMedia('(min-height:740px)').matches)panels.slice(0,-1).forEach((p,i)=>gsap.to(p,{scale:.93,ease:'none',scrollTrigger:{trigger:panels[i+1],start:'top bottom',end:'top 64px',scrub:true}}));
+ if(matchMedia('(min-height:740px) and (min-width:1001px)').matches)panels.slice(0,-1).forEach((p,i)=>gsap.to(p,{scale:.93,ease:'none',scrollTrigger:{trigger:panels[i+1],start:'top bottom',end:'top 76px',scrub:true}}));
  // Each wing arrives with its own edge, which flattens as the panel settles
  panels.forEach(p=>gsap.fromTo(p,{'--k':1},{'--k':0,ease:'none',scrollTrigger:{trigger:p,start:'top bottom',end:'top 22%',scrub:true}}));
  // Guest names light up as they pass the middle of the screen; the photo eases in behind
@@ -55,9 +55,9 @@ gsap.matchMedia().add('(prefers-reduced-motion:no-preference) and (min-width:861
  const fest=$('.fest'),track=$('.track'),run=()=>Math.max(0,track.scrollWidth-innerWidth);
  const size=()=>{fest.style.height=run()+innerHeight+'px'};size();
  ScrollTrigger.addEventListener('refreshInit',size);
- gsap.to(track,{x:()=>-run(),ease:'none',scrollTrigger:{trigger:fest,start:'top 64px',end:()=>'+='+run(),scrub:true,invalidateOnRefresh:true}});
+ gsap.to(track,{x:()=>-run(),ease:'none',scrollTrigger:{trigger:fest,start:'top 76px',end:()=>'+='+run(),scrub:true,invalidateOnRefresh:true}});
  const focus=e=>{const r=e.target.getBoundingClientRect();$('.rail').scrollLeft=0;if(r.left<0||r.right>innerWidth){const at=r.left-gsap.getProperty(track,'x');
-  lenis.scrollTo(fest.offsetTop-64+Math.min(run(),Math.max(0,at-innerWidth*.2)),{immediate:true})}};
+  lenis.scrollTo(fest.offsetTop-76+Math.min(run(),Math.max(0,at-innerWidth*.2)),{immediate:true})}};
  track.addEventListener('focusin',focus);
  return()=>{root.classList.remove('fx');document.removeEventListener('click',jump);fest.style.height='';track.removeEventListener('focusin',focus);ScrollTrigger.removeEventListener('refreshInit',size);gsap.ticker.remove(raf);lenis.destroy();window.fcLenis=null};
 });

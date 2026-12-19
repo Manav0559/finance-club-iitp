@@ -35,11 +35,6 @@ fold();narrow.addEventListener('change',()=>{fold();window.ScrollTrigger&&Scroll
 const openWing=()=>{const p=panels.find(p=>'#'+p.id===location.hash);if(p&&p.classList.contains('shut'))p.querySelector('h3 button').click()};
 openWing();addEventListener('hashchange',openWing);
 const root=document.documentElement;
-// Highlight the section being read
-const links=$$('.top nav a[href^="#"]');
-const io=new IntersectionObserver(es=>es.forEach(e=>{const l=links.find(a=>a.hash==='#'+e.target.id);if(l)e.isIntersecting?l.setAttribute('aria-current','true'):l.removeAttribute('aria-current')}),{rootMargin:'-45% 0px -50% 0px'});
-links.forEach(a=>{const s=$(a.hash);if(s)io.observe(s)});
-
 // Photo viewer (PhotoSwipe)
 if(window.PhotoSwipeLightbox){
  const box=new PhotoSwipeLightbox({gallery:'main',children:'a.zoom',pswpModule:PhotoSwipe,bgOpacity:.94,padding:{top:56,bottom:64,left:12,right:12},showHideAnimationType:(matchMedia('(prefers-reduced-motion:reduce)').matches)?'none':'zoom'});
@@ -47,4 +42,32 @@ if(window.PhotoSwipeLightbox){
  box.on('beforeOpen',()=>window.fcLenis&&fcLenis.stop());box.on('destroy',()=>window.fcLenis&&fcLenis.start());
  box.init();
 }
+})();
+
+// Independently bobbing glass cubes; keep the reduced-motion composition still.
+(() => {
+  const field = document.querySelector('.cubes');
+  const pause = document.getElementById('pause-scene');
+  if (!field || !pause) return;
+  const positions = [[52,23,31],[87,15,19],[92,64,35],[59,79,18],[47,59,13],[78,84,10],[63,11,12]];
+  const mobile = matchMedia('(max-width:740px)');
+  function layout() {
+    const points = mobile.matches ? [[13,20,18],[69,12,10],[84,70,22],[12,75,10]] : positions;
+    field.replaceChildren(...points.map(([x,y,size], i) => {
+      const cube = document.createElement('div');
+      cube.className = 'cube';
+      cube.style.cssText = '--x:'+x+'%;--y:'+y+'%;--size:'+size+'px;--time:'+(6+i*.8)+'s;--offset:-'+(i*3.5)+'s;--tint:var('+(i%2?'--blue':'--green')+')';
+      for (let face = 0; face < 6; face++) cube.append(document.createElement('i'));
+      return cube;
+    }));
+  }
+  layout();
+  mobile.addEventListener('change', layout);
+  if (matchMedia('(prefers-reduced-motion:reduce)').matches) return;
+  pause.hidden = false;
+  pause.addEventListener('click', () => {
+    const paused = document.documentElement.classList.toggle('paused');
+    pause.setAttribute('aria-label', paused ? 'Resume animation' : 'Pause animation');
+    pause.querySelector('path').setAttribute('d', paused ? 'M6 3v18l14-9z' : 'M6 4h4v16H6zM14 4h4v16h-4z');
+  });
 })();

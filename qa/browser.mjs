@@ -1,0 +1,182 @@
+import { chromium } from 'playwright-core'
+import { createRequire } from 'node:module'
+import { fileURLToPath } from 'node:url'
+import assert from 'node:assert/strict'
+import { headers } from './headers.mjs'
+import { createTestApp } from '../backend/test-helper.mjs'
+
+// Use the real JS and database-backed API without starting a public listener.
+const origin = 'http://localhost:8787'
+const axePath = createRequire(import.meta.url).resolve('axe-core/axe.min.js')
+const responseHeaders = Object.fromEntries(headers.map(({key, value}) => [key, value]))
+const issues = []
+const app = await createTestApp()
+const browser = await chromium.launch(process.env.CHROME_PATH
+  ? { executablePath: process.env.CHROME_PATH } : { channel: 'chrome' })
+
+async function open(width, reducedMotion = 'reduce') {
+  const page = await browser.newPage({
+    viewport: { width, height: 840 },
+    reducedMotion,
+    colorScheme: 'dark',
+    timezoneId: 'UTC', // exercise the event editor's IST conversion
+  })
+  page.setDefaultTimeout(6000)
+  page.on('pageerror', err => issues.push(err.message))
+  page.on('console', msg => {
+    if (msg.type() === 'error') issues.push(msg.text())
+  })
+  await page.route('**/*', async route => {
+    const req = route.request()
+    const url = new URL(req.url())
+    assert.equal(url.origin, origin)
+    const path = url.pathname
+    if (path.startsWith('/api/')) {
+      const res = await app.fetch(new Request(url, {
+        method: req.method(), headers: req.headers(), body: req.postDataBuffer(),
+      }), '127.0.0.1')
+      return route.fulfill({
+        body: await res.text(), headers: Object.fromEntries(res.headers), status: res.status,
+      })
+    }
+    const asset = path === '/' ? 'index.html' : path.slice(1)
+    assert.match(asset, /^(?:(?:assets|vendor)\/)?[\w-][\w.-]*$/)
+    return route.fulfill({
+      path: asset === 'axe.min.js' ? axePath : fileURLToPath(new URL('../finance/' + asset, import.meta.url)),
+      headers: responseHeaders,
+    })
+  })
+  return page
+}
+
+async function check(page, label) {
+  await page.evaluate(async () => { await document.fonts.ready })
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)
+  if (overflow > 1) issues.push(`${label}: ${overflow}px horizontal overflow`)
+  if (!await page.evaluate(() => !!window.axe)) await page.addScriptTag({ url: '/axe.min.js' })
+  const violations = await page.evaluate(async () => {
+    const result = await window.axe.run({ runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] })
+    return result.violations.map(v => [v.id, v.nodes.slice(0, 3).map(n => [n.target, n.failureSummary])])
+  })
+  for (const violation of violations) issues.push(label + ' ' + JSON.stringify(violation))
+}
+
+async function navigation(page, width) {
+  assert.equal(await page.isVisible('#pause-scene'), false)
+  const moving = await page.locator('.cube').evaluateAll(cubes => cubes.some(c => c.getAnimations().length))
+  assert.equal(moving, false, 'cubes must respect reduced motion')
+  if (width < 930) {
+    await page.click('.nav-toggle')
+    assert.ok(await page.isVisible('#navigation'))
+    await page.keyboard.press('Escape')
+    assert.equal(await page.isVisible('#navigation'), false)
+    assert.equal(await page.locator('.nav-toggle:focus').count(), 1)
+  }
+  const localTargets = await page.evaluate(() => [...document.querySelectorAll('a[href^="#"]')]
+    .filter(link => link.hash && !document.getElementById(link.hash.slice(1))).map(link => link.hash))
+  assert.deepEqual(localTargets, [], 'missing landing links')
+}
+
+async function animation() {
+  const page = await open(1280, 'no-preference')
+  await page.goto(origin + '/')
+  const cubes = page.locator('.cube')
+  const durations = await cubes.evaluateAll(nodes => nodes.map(n => getComputedStyle(n).animationDuration))
+  assert.ok(new Set(durations).size > 1, 'cubes must have independent animation periods')
+  for (const state of ['paused', 'running']) {
+    await page.click('#pause-scene')
+    const states = await cubes.evaluateAll(nodes => nodes.map(n => getComputedStyle(n).animationPlayState))
+    assert.ok(states.every(s => s === state), 'animation state ' + state)
+  }
+  // The hero must stay visible without GPU acceleration, in both themes.
+  await page.evaluate(() => document.documentElement.classList.add('no-gl'))
+  for (const theme of ['dark', 'light']) {
+    if (theme === 'light') await page.click('#theme-toggle')
+    const image = await page.locator('#scene').evaluate(n => getComputedStyle(n).backgroundImage)
+    assert.ok(image.includes('candles-' + theme + '.webp'))
+    assert.ok(await page.isVisible('#scene'))
+  }
+  await page.close()
+}
+
+async function roadmap(page) {
+  await page.waitForSelector('#investing-1')
+  if (await page.isVisible('.menu')) await page.click('.menu')
+  await page.fill('#find', 'Guesstimates')
+  await page.click('#hits a[href="#consulting-4"]')
+  await page.waitForSelector('#consulting-4')
+  assert.equal(await page.inputValue('#find'), '')
+  assert.equal(await page.getAttribute('.menu', 'aria-expanded'), 'false')
+}
+
+async function workflow() {
+  const admin = await open(1280)
+  await admin.goto(origin + '/admin.html')
+  await admin.fill('#login [name=email]', app.email)
+  await admin.fill('#login [name=password]', app.password)
+  await admin.click('#login button')
+  await admin.click('#create')
+  await admin.selectOption('#edit [name=type]', 'event')
+  const start = new Date(Date.now() + 86400000).toISOString().slice(0, 10) + 'T18:30'
+  const title = 'Finance & strategy workshop'
+  for (const [name, value] of Object.entries({
+    title, summary: 'A short programme for new members.', body: 'Introduction to the club.',
+    startsAt: start, capacity: '12', venue: 'Lecture Hall 1',
+  })) await admin.fill(`#edit [name=${name}]`, value)
+  await admin.check('#edit [name=registrationOpen]')
+  await check(admin, 'event editor')
+  await admin.click('#preview')
+  assert.equal(await admin.textContent('#sample h1'), title)
+  await admin.keyboard.press('Escape')
+  await admin.click('#publish')
+  await admin.locator('#entries h2', {hasText: title}).waitFor()
+  const visitor = await open(375)
+  await visitor.goto(origin + '/club.html?type=event')
+  await visitor.fill('#search', 'strategy')
+  await visitor.locator('#feed a', {hasText: title}).click()
+  await visitor.waitForSelector('#join:not([hidden])')
+  assert.match(await visitor.textContent('#where'), /0?6:30\s*pm IST/i)
+  await check(visitor, 'event registration')
+  await visitor.fill('#join [name=name]', 'Sample Attendee')
+  await visitor.fill('#join [name=email]', 'attendee@example.org')
+  await visitor.click('#join button')
+  await visitor.locator('#join').waitFor({ state: 'hidden' })
+  await visitor.close()
+  await admin.click('#refresh')
+  await admin.getByRole('button', { name: 'Attendance (1)' }).click()
+  await admin.getByRole('button', { name: 'Check in', exact: true }).click()
+  await admin.getByRole('button', { name: 'Undo check-in' }).waitFor()
+  assert.match(await admin.textContent('#counts'), /1 checked in/)
+  await check(admin, 'roster')
+  const logout = admin.waitForResponse(origin + '/api/logout')
+  await admin.click('#logout')
+  assert.ok((await logout).ok())
+  assert.equal(await admin.textContent('#guests'), '')
+  await admin.close()
+  console.log('Passed editor, registration, attendance and sign-out flow')
+}
+
+try {
+  await workflow()
+  await animation()
+  for (const width of [375, 1280]) {
+    const page = await open(width)
+    for (const theme of ['dark', 'light']) {
+      for (const path of ['/', '/roadmap.html#investing-1', '/club.html', '/admin.html']) {
+        await page.goto(origin + path)
+        if (path === '/' && theme === 'light') await page.click('#theme-toggle')
+        assert.equal(await page.getAttribute('html', 'data-theme'), theme)
+        if (path === '/club.html') await page.waitForSelector('#history a')
+        await check(page, width + ' ' + theme + ' ' + path)
+        if (path === '/') await navigation(page, width)
+        if (path.startsWith('/roadmap')) await roadmap(page)
+      }
+    }
+    await page.close()
+  }
+  assert.equal(issues.length, 0, issues.join('\n'))
+  console.log('Passed CSP, navigation, responsive layout, theme, animation and axe checks')
+} finally {
+  await browser.close()
+  await app.close()
+}

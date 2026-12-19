@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <title>Club admin • Finance Club IIT Patna</title>
+  <link rel="icon" href="assets/logo.svg">
+  <script src="theme.js"></script>
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="club-ui.css">
+  <script type="module" src="admin-panel.js"></script>
+</head>
+<body class="fc-page">
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="top" data-nav="admin"></header>
+  <main id="main" class="wrap fc-main">
+    <div id="gate" class="fc-pane">
+      <div class="fc-label">Finance Club · IIT Patna</div>
+      <h1>Club admin</h1>
+      <p>Sign in to publish posts and manage events.</p>
+      <form id="login" method="post" action="/api/login">
+        <label>Email address<input type="email" name="email" required autocomplete="username"></label>
+        <label>Password<input type="password" name="password" required autocomplete="current-password"></label>
+        <button class="btn main">Sign in →</button>
+      </form>
+      <noscript>Enable JavaScript to use the editor.</noscript>
+    </div>
+    <div id="workspace" hidden>
+      <div class="fc-heading">
+        <div class="fc-label">Club admin</div>
+        <div class="fc-row"><a href="club.html" target="_blank" rel="noopener">View site ↗</a>
+          <button type="button" class="btn" id="logout">Sign out</button></div>
+      </div>
+      <div id="desk">
+        <div class="fc-heading"><h1>Posts &amp; events</h1><button id="create" class="btn main">+ New entry</button></div>
+        <div class="fc-heading">
+          <input id="finder" type="search" placeholder="Search entries" aria-label="Search entries">
+          <button class="btn" id="refresh">Refresh list</button>
+        </div>
+        <div id="entries"></div>
+      </div>
+      <div id="editor" hidden>
+        <div class="fc-heading"><h1 id="editor-title">New entry</h1><button id="cancel" class="btn">Cancel</button></div>
+        <form class="fc-pane" id="edit" method="post">
+          <div class="fc-pair">
+            <label>Category<select name="type"><option value="blog">Blog</option><option value="writeup">Write-up</option><option value="report">Report</option><option value="event">Event</option></select></label>
+            <label>Author or organiser<input required name="author" maxlength="100" value="Finance Club, IIT Patna"></label>
+          </div>
+          <label>Title<input required name="title" maxlength="160"></label>
+          <label>Summary<textarea name="summary" maxlength="500" required rows="2"></textarea></label>
+          <label>Body<textarea name="body" maxlength="30000" required rows="9"></textarea>
+          <small>Separate paragraphs with a blank line. Start a heading with ## followed by a space.</small></label>
+          <label>Resource or report URL (optional)<input type="url" pattern="https://.+" name="link" placeholder="https://" maxlength="2048"></label>
+          <fieldset id="event" disabled hidden>
+            <legend>Event details</legend>
+            <div class="fc-pair">
+              <label>Start time (IST)<input required type="datetime-local" name="startsAt"></label>
+              <label>Capacity<input required type="number" min="1" max="100000" name="capacity"></label>
+            </div>
+            <label>Venue<input required name="venue" maxlength="200"></label>
+            <label class="fc-check"><input type="checkbox" name="registrationOpen">Open registration until the event starts</label>
+          </fieldset>
+          <div class="fc-row">
+            <button type="submit" value="publish" id="publish" class="btn main">Publish</button>
+            <button type="submit" value="draft" id="draft" class="btn">Save draft</button>
+            <button type="button" id="preview" class="btn">Preview</button>
+          </div>
+        </form>
+      </div>
+      <div id="roster" hidden>
+        <div class="fc-heading"><h1>Attendance</h1><button id="done" class="btn">← All entries</button></div>
+        <h2 id="roster-title"></h2>
+        <div class="fc-heading"><p id="counts"></p><input id="find-guest" type="search" placeholder="Name or email" aria-label="Search attendees"></div>
+        <div id="guests"></div>
+      </div>
+    </div>
+    <p id="notice" role="status" tabindex="-1"></p>
+    <dialog id="proof" aria-label="Post preview">
+      <form method="dialog"><button class="btn">Close preview</button></form>
+      <div id="sample"></div>
+    </dialog>
+  </main>
+  <footer class="compact"></footer>
+</body>
+</html>

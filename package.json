@@ -1,0 +1,32 @@
+{
+  "name": "iitp-finance-club",
+  "version": "1.0.0",
+  "private": true,
+  "packageManager": "pnpm@11.25.0",
+  "scripts": {
+    "dev": "node backend/dev.mjs",
+    "build:scene": "esbuild src/scene.js --bundle --minify --outfile=finance/scene.js",
+    "hash-password": "node backend/hash-password.mjs",
+    "build:amplify": "node scripts/prepare.mjs --amplify",
+    "build": "node scripts/prepare.mjs && next build --webpack",
+    "start": "next start",
+    "test": "node --test backend/api.test.mjs qa/acceptance.test.mjs",
+    "test:browser": "node qa/browser.mjs",
+    "test:postgres": "node scripts/postgres-test.mjs"
+  },
+  "devDependencies": {
+    "@aws-amplifygen3/adapter-nextjs": "1.1.0",
+    "@electric-sql/pglite": "0.6.3",
+    "axe-core": "4.14.1",
+    "esbuild": "0.28.2",
+    "ogl": "1.0.11",
+    "playwright-core": "1.66.1"
+  },
+  "dependencies": {
+    "@aws-amplifygen3/db-js": "1.0.0",
+    "next": "16.5.3",
+    "pg": "8.23.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  }
+}

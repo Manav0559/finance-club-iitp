@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Read Finance Club IIT Patna reports and write-ups, explore our blog and register for student events.">
+  <title>Publications &amp; events • Finance Club IIT Patna</title>
+  <link rel="icon" href="assets/logo.svg">
+  <script src="theme.js"></script>
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="club-ui.css">
+  <script type="module" src="club-page.js"></script>
+</head>
+<body class="fc-page">
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="top" data-nav="publications"></header>
+  <main id="main" class="wrap fc-main">
+    <noscript>Turn on JavaScript to load publications and register for events.</noscript>
+    <div id="library" hidden>
+      <div class="fc-label">Finance Club · IIT Patna</div>
+      <h1 id="library-title">Publications &amp; events</h1>
+      <div class="fc-heading">
+        <nav id="filters" class="fc-row" aria-label="Filter by category"></nav>
+        <input type="search" id="search" placeholder="Search the club" aria-label="Search publications and events">
+      </div>
+      <p id="api-message" role="status"></p>
+      <div id="feed" class="fc-grid"></div>
+      <p id="empty" hidden role="status"></p>
+      <div id="archive">
+        <h2>From the archive</h2>
+        <div id="history" class="fc-grid"></div>
+      </div>
+    </div>
+    <div id="detail" hidden>
+      <a id="back" href="club.html">← Publications &amp; events</a>
+      <div id="reader"></div>
+      <aside id="booking" class="fc-pane" hidden>
+        <h2 id="status"></h2>
+        <p id="where"></p>
+        <form id="join" method="post" hidden>
+          <div class="fc-pair">
+            <label>Full name<input required name="name" autocomplete="name" maxlength="100"></label>
+            <label>Email address<input required type="email" name="email" autocomplete="email" maxlength="254"></label>
+          </div>
+          <small>Organisers will use your name and email to manage registration and attendance.</small>
+          <button class="btn main" type="submit">Register for event</button>
+        </form>
+        <p id="result" role="status"></p>
+      </aside>
+    </div>
+    <p id="loading" role="status">Loading club updates…</p>
+  </main>
+  <footer class="compact"></footer>
+</body>
+</html>

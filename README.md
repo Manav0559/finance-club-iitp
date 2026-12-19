@@ -1,39 +1,56 @@
 # Finance Club, IIT Patna
 
-The club page and learning roadmap of the Finance Club, IIT Patna.
+The public site, searchable roadmap, publications, event registration and club editor run on one origin. The landing page uses the club's 3D candlestick mark, independently animated glass cubes and a reduced-motion mode. A theme switch works across pages.
 
-**Live demo:** https://manav0559.github.io/finance-club-iitp/
+## Run on this computer
 
-[![The club page](finance/assets/share.jpg)](https://manav0559.github.io/finance-club-iitp/)
-
-This is a demo. Some details are still being confirmed by the club.
-
-## What is in it
-
-- **Club page:** a 3D candlestick opening, an introduction whose drawing changes as you scroll, achievements, the four wings, events, guest speakers and Vittarang.
-- **[Roadmap](https://manav0559.github.io/finance-club-iitp/roadmap.html):** stages for Investing, Consulting, Product Management, and Marketing & Design, with search.
-
-It works on phones and laptops, with a keyboard, and for visitors who have reduced motion switched on.
-
-## Run it
-
-It is plain HTML, CSS and JavaScript, so there is nothing to install. Open `finance/index.html`, or run:
+Use Node.js 24 and pnpm 11.25.0. From the project folder, install once and start the preview.
 
 ```sh
-python3 -m http.server -d finance 8000
+pnpm install --frozen-lockfile
+pnpm dev
 ```
 
-## Edit it
+Open [the home page](http://127.0.0.1:8787/), [publications](http://127.0.0.1:8787/club.html), [events](http://127.0.0.1:8787/club.html?type=event) or [club admin](http://127.0.0.1:8787/admin.html). On Windows, `./preview.ps1` starts the installed preview in the background and prints its process ID. Only run one instance per database.
 
-| To change | Edit | Then run |
-|---|---|---|
-| Text, events, people | `finance/index.html` | |
-| Roadmap stages | `finance/roadmap-data.js` | `node src/build-roadmap.js` |
-| Quant League chart | `src/quant-league-2024q4.txt` | `node src/build-chart.js` |
-| 3D scenes | `src/scene.js`, `src/hall.js` | `npm i --no-save ogl esbuild && npx esbuild src/scene.js --bundle --minify --outfile=finance/scene.js` |
+The first launch creates a random local password. Open `backend/.data/login.json` on your own computer for the email and password. Never copy that password into AWS. This workspace may sync to OneDrive, so use fictional attendee information for testing. The on-disk local PostgreSQL engine is PGlite. Development data stays separate from Amplify.
 
-Every push to `main` updates the live demo.
+## Publish a club update
 
-## Credits
+1. Sign in to **Club admin** and select **New entry**.
+2. Choose Blog, Write-up, Report or Event. Add an author, title, short summary and body. Use blank lines between paragraphs. A line starting with `## ` after a blank line creates a section heading. You can link to a publicly readable HTTPS resource, such as a PDF.
+3. For an event, enter the venue, capacity and start time in India Standard Time. Enable registration if you want to collect names and email addresses. Registration closes at the start time, at capacity or when you turn it off.
+4. **Preview** shows the article. **Save draft** keeps it private. **Publish** makes it visible on the site. The three most recently created published entries also appear on the home page.
+5. Select **Attendance** beside an event to find a participant, check them in or undo a mistake. Use **Refresh list** to fetch new signups. Moving an entry to drafts preserves its roster. Deleting the event also deletes its roster.
 
-Built with [GSAP](https://gsap.com), [Lenis](https://github.com/darkroomengineering/lenis), [OGL](https://github.com/oframe/ogl), [PhotoSwipe](https://photoswipe.com) and [Space Grotesk](https://github.com/floriankarsten/space-grotesk). Their licences are in `finance/vendor`. Quant League data is from [QuantConnect](https://www.quantconnect.com/league/2024-q4/). Photos belong to the club or to the owner named in the caption, and are not free to reuse.
+One editor account is supported. Sessions last four hours and live in browser memory. Save drafts before reloading, leaving the page or stepping away. The site does not send emails, verify attendees' email ownership or store uploaded files.
+
+## Verify locally
+
+| Command | What it covers |
+| --- | --- |
+| `pnpm test` | Nine API and database checks including session expiry, access control, draft visibility and event rules |
+| `pnpm test:browser` | Chrome, Playwright and axe checks across light and dark themes, phone and desktop layouts, keyboard navigation, reduced motion and editor workflows |
+| `pnpm build` then `pnpm test:postgres` | Production server against an isolated Docker PostgreSQL 17 instance, including concurrent bookings for one seat |
+| `pnpm run build:amplify` | AWS adapter, deployment manifest, static assets and server bundle under `.amplify/` |
+| `pnpm audit --prod` | Published npm advisories for production dependencies |
+
+The browser checks need Chrome or a `CHROME_PATH` executable. The Docker test creates its own short-lived database. It does not use the preview's data or any external database.
+
+## Deploy later on AWS
+
+Use **AWS Amplify Gen 3 Basic**. [AWS pricing](https://aws.amazon.com/amplify/pricing/) lists hosting and a serverless PostgreSQL backend together on Basic. At the time of preparation, Basic includes 1 GB per database and 100 backend capacity-unit hours per month per backend. Basic pauses resources at applicable limits. [AWS documents a separate pause after seven idle days](https://docs.aws.amazon.com/amplify/latest/userguide/deploy-backend.html). Confirm the account, region, current plan and allowances before launch. This project does not provision RDS, a separate API Gateway or S3 upload bucket.
+
+1. Use a clean source checkout with the root `amplify.jsonc`, lockfile and `migrations/`. Leave out dependencies, local data, secrets, logs and generated output. Use current AWS CLI v2 with `aws amplifygen3 help` available. Sign in with a club-authorized profile. Follow the [full-stack setup](https://docs.aws.amazon.com/amplify/latest/userguide/backend-add-remove.html). This project already includes the full-stack config.
+2. Create a **preview** deployment using `aws amplifygen3 deploy --env preview`. This applies SQL before building and creates an isolated backend. The API returns 503 until the editor settings are supplied. The static page and archive remain available. The [server connector](https://docs.aws.amazon.com/amplify/latest/userguide/backend-database-connect.html) uses the environment role for short-lived database credentials. Verify the permissions for AWS Sign-In and access to that backend branch. Do not set a production DATABASE_URL.
+3. In the Amplify environment settings, set `ADMIN_EMAIL` and the secret `ADMIN_PASSWORD_HASH`. Run `node backend/hash-password.mjs` in a terminal to generate a hash from a unique password. Store only the hash as a runtime secret. See [AWS environment settings](https://docs.aws.amazon.com/amplify/latest/userguide/environment-variables.html). Do not prefix secrets with NEXT_PUBLIC_. The generated production origin is detected automatically. For a custom domain, set `ALLOWED_ORIGIN` to the exact HTTPS origin without a trailing slash. A preview uses its own host unless overridden.
+4. Redeploy preview and verify sign-in, draft visibility, a test booking and attendance. Verify client address forwarding and the registration limit on campus Wi-Fi. Check all scheduled events, credits and coordinator review notes in the inherited content. The original landing page and roadmap retain their noindex tags for review. Remove the two public noindex tags when approved for indexing.
+5. Set separate production admin values and run `aws amplifygen3 deploy --env production` only when ready to publish. Check `aws amplifygen3 migration list --env production`. Preview data does not transfer to production. Verify the live sign-in and public site before collecting student information. Set an attendance data retention and backup policy. Basic does not include point-in-time recovery.
+
+Build locally from source. The Windows-generated `.amplify/` directory is for inspection. The configured cloud build produces its own platform-specific output. [Backend notes](backend/README.md) describe the API, persistence and operational limits.
+
+## Maintain the site
+
+- Edit the long-lived club archive in `finance/index.html` and `finance/club-page.js`. New posts and events are managed through the editor. Archive entries adapted from prior club content and roadmap material are read-only.
+- Edit the roadmap in `finance/roadmap-data.js`, then run `node src/build-roadmap.js`. Rebuild the 3D scene with `pnpm build:scene` after changing `src/scene.js` or `src/hall.js`.
+- The club's source photographs, credits, QuantConnect data and vendor licenses are retained. See [the original project credits](https://github.com/Manav0559/finance-club-iitp/blob/794d5678677adb08c8f7b0c013055f64244f4b42/README.md#credits). Some historical claims were marked for club review. This rebuild does not independently verify them.

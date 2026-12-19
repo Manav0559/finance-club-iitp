@@ -1,0 +1,71 @@
+import {randomBytes} from 'node:crypto';
+import {spawn,execFileSync} from 'node:child_process';
+import {once} from 'node:events';
+import {readFile,readdir} from 'node:fs/promises';
+import {setTimeout as delay} from 'node:timers/promises';
+import {createServer} from 'node:net';
+import assert from 'node:assert/strict';
+import pg from 'pg';
+import {hashPassword} from '../backend/auth.mjs';
+import {exercise} from './browser-flow.mjs';
+
+const email='admin@example.org', password=randomBytes(26).toString('hex');
+const dbPass=randomBytes(22).toString('hex');
+const docker=(...args)=>execFileSync('docker',args,{
+  encoding:'utf8',windowsHide:true,env:{...process.env,POSTGRES_PASSWORD:dbPass}
+}).trim();
+const id=docker('run','-d','--rm','--tmpfs','/var/lib/postgresql/data','-p','127.0.0.1::5432',
+  '-e','POSTGRES_PASSWORD','postgres:17-alpine');
+assert.match(id,/^[a-f0-9]{64}$/);
+let server, db;
+try {
+  const dbPort=docker('port',id,'5432/tcp').split(':').pop();
+  const connectionString='postgres://postgres:'+dbPass+'@127.0.0.1:'+dbPort+'/postgres';
+  db=new pg.Pool({connectionString});
+  for(let i=0;i<50;i++) {
+    try { await db.query('SELECT 1');break; }
+    catch(err){if(i===49)throw err;await delay(300);}
+  }
+  for(const sql of (await readdir('migrations')).filter(s=>s.endsWith('.sql')).sort()) {
+    await db.query(await readFile('migrations/'+sql,'utf8'));
+    console.log('✓ Applied '+sql+' on PostgreSQL 17');
+  }
+  const socket=createServer().listen(0,'127.0.0.1');
+  await once(socket,'listening');
+  const port=String(socket.address().port);
+  const origin='http://127.0.0.1:'+port;
+  await new Promise(resolve=>socket.close(resolve));
+  server=spawn(process.execPath,['node_modules/next/dist/bin/next','start','--hostname','127.0.0.1','-p',port],{
+    windowsHide:true,stdio:'inherit',env:{...process.env,NODE_ENV:'production',DATABASE_URL:connectionString,
+      ADMIN_EMAIL:email,ADMIN_PASSWORD_HASH:await hashPassword(password),ALLOWED_ORIGIN:origin,
+      AMPLIFY_BACKEND_BRANCH_ARN:'',NEXT_TELEMETRY_DISABLED:'1'}
+  });
+  for(let i=0;i<60;i++){
+    if(server.exitCode!==null) throw Error('Next server stopped');
+    try {
+      const http=await fetch(origin);
+      if(!http.ok)throw Error('Home page HTTP '+http.status);
+      assert.match(http.headers.get('content-security-policy')??'',/frame-ancestors 'none'/);
+      break;
+    } catch(err){if(i===59)throw err;await delay(250);}
+  }
+  await exercise({origin,email,password});
+  const send=async(path,data,token)=>fetch(origin+'/api/'+path,{
+    method:'POST',headers:{Origin:origin,'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},
+    body:JSON.stringify(data)
+  });
+  const {token}=await (await send('login',{email,password})).json();
+  const created=await send('admin/posts',{
+    type:'event',title:'Capacity test',summary:'One seat available',author:'Club admin',body:'Local test data.',
+    published:true,registrationOpen:true,startsAt:'2035-03-10T13:00:00Z',capacity:1,venue:'Auditorium'
+  },token);
+  const {post}=await created.json();
+  assert.ok(post);
+  const responses=await Promise.all([1,2,3].map(n=>send('posts/'+post.id+'/register',{email:'user'+n+'@example.org',name:'Test User '+n})));
+  assert.equal(responses.filter(r=>r.ok).length,1);
+  assert.equal(responses.filter(r=>r.status===409).length,2);
+  console.log('✓ Three concurrent registrations, exactly one seat allocated');
+} finally {
+  if(server && server.exitCode===null) server.kill();
+  try {await db?.end();} finally { docker('stop','--time','2',id); }
+}
