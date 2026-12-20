@@ -14,7 +14,41 @@
     }
   }
   try { apply(localStorage.getItem(key)); } catch { apply('dark'); }
-  addEventListener('storage', e => { if (e.key === key) apply(e.newValue); });
+  let reveal;
+  addEventListener('storage', e => {
+    if (e.key !== key) return;
+    reveal?.skipTransition();
+    apply(e.newValue);
+  });
+  function toggleTheme(event) {
+    const next = root.dataset.theme === 'dark' ? 'light' : 'dark';
+    const update = () => {
+      apply(next);
+      try { localStorage.setItem(key, next); } catch {}
+    };
+    if (!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      update();
+      return;
+    }
+
+    // The button center is also the reveal origin for keyboard activation.
+    const rect = event.currentTarget.getBoundingClientRect();
+    const x = rect.left + rect.width / 2;
+    const y = rect.top + rect.height / 2;
+    const radius = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+    root.style.setProperty('--reveal-origin', x + 'px ' + y + 'px');
+    root.style.setProperty('--reveal-radius', Math.ceil(radius) + 'px');
+    root.classList.add('theme-reveal');
+    const current = reveal = document.startViewTransition(update);
+    current.ready.catch(() => {}); // A second click can skip the first capture.
+    current.finished.finally(() => {
+      if (reveal !== current) return;
+      reveal = null;
+      root.classList.remove('theme-reveal');
+      root.style.removeProperty('--reveal-origin');
+      root.style.removeProperty('--reveal-radius');
+    });
+  }
   const icon = path => '<svg width="20" height="20" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8">' + path + '</svg>';
   document.addEventListener('DOMContentLoaded', () => {
     const header = document.querySelector('.top[data-nav]');
@@ -68,10 +102,7 @@
     }
     new MutationObserver(highlight).observe(header, {attributes: true, attributeFilter: ['data-nav']});
     apply(root.dataset.theme);
-    document.getElementById('theme-toggle').addEventListener('click', () => {
-      apply(root.dataset.theme === 'dark' ? 'light' : 'dark');
-      try { localStorage.setItem(key, root.dataset.theme); } catch {}
-    });
+    document.getElementById('theme-toggle').addEventListener('click', toggleTheme);
     const menu = header.querySelector('.nav-toggle');
     const open = state => menu.setAttribute('aria-expanded', String(state));
     menu.addEventListener('click', () => open(menu.getAttribute('aria-expanded') !== 'true'));

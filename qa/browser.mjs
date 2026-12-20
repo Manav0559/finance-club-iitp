@@ -91,12 +91,57 @@ async function animation() {
   // The hero must stay visible without GPU acceleration, in both themes.
   await page.evaluate(() => document.documentElement.classList.add('no-gl'))
   for (const theme of ['dark', 'light']) {
-    if (theme === 'light') await page.click('#theme-toggle')
+    if (theme === 'light') {
+      await page.click('#theme-toggle')
+      await page.waitForSelector('html[data-theme=light]')
+    }
     const image = await page.locator('#scene').evaluate(n => getComputedStyle(n).backgroundImage)
     assert.ok(image.includes('candles-' + theme + '.webp'))
     assert.ok(await page.isVisible('#scene'))
   }
   await page.close()
+}
+
+async function themeReveal(width) {
+  const page = await open(width, 'no-preference')
+  await page.goto(origin + '/club.html')
+  const button = page.locator('#theme-toggle')
+  for (const theme of ['light', 'dark']) {
+    if (theme === 'light') await button.click()
+    else await button.press('Enter')
+    await page.waitForFunction(() =>
+      getComputedStyle(document.documentElement, '::view-transition-new(root)').animationName === 'reveal-theme')
+    const info = await button.evaluate(button => {
+      const root = document.documentElement
+      const style = getComputedStyle(root, '::view-transition-new(root)')
+      const {x,y,width,height} = button.getBoundingClientRect()
+      const cx = x + width/2, cy = y + height/2
+      return {
+        time: style.animationDuration, clip: style.clipPath,
+        origin: root.style.getPropertyValue('--reveal-origin'),
+        center: cx + 'px ' + cy + 'px',
+        radius: parseFloat(root.style.getPropertyValue('--reveal-radius')),
+        farthest: Math.max(...[0,innerWidth].flatMap(x => [0,innerHeight].map(y => Math.hypot(x-cx,y-cy))))
+      }
+    })
+    assert.equal(info.time, '0.9s')
+    assert.match(info.clip, /^circle\(/)
+    assert.equal(info.origin, info.center)
+    assert.equal(info.radius, Math.ceil(info.farthest))
+    await page.waitForSelector('html.theme-reveal', {state:'detached'})
+    assert.equal(await page.getAttribute('html','data-theme'), theme)
+  }
+  await button.click()
+  await page.waitForSelector('html[data-theme=light]')
+  await button.click()
+  await page.waitForSelector('html[data-theme=dark]:not(.theme-reveal)')
+  await page.reload()
+  assert.equal(await page.getAttribute('html','data-theme'), 'dark')
+  await page.evaluate(() => { document.startViewTransition = undefined })
+  await button.click()
+  assert.equal(await page.locator('html[data-theme=light]:not(.theme-reveal)').count(), 1)
+  await page.close()
+  console.log('Passed circular theme reveal, keyboard, interruption and fallback at ' + width)
 }
 
 async function roadmap(page) {
@@ -160,12 +205,14 @@ try {
   await workflow()
   await animation()
   for (const width of [375, 1280]) {
+    await themeReveal(width)
     const page = await open(width)
     for (const theme of ['dark', 'light']) {
       for (const path of ['/', '/roadmap.html#investing-1', '/club.html', '/admin.html']) {
         await page.goto(origin + path)
         if (path === '/' && theme === 'light') await page.click('#theme-toggle')
         assert.equal(await page.getAttribute('html', 'data-theme'), theme)
+        assert.equal(await page.locator('html.theme-reveal').count(), 0, 'respect reduced motion')
         if (path === '/club.html') await page.waitForSelector('#history a')
         await check(page, width + ' ' + theme + ' ' + path)
         if (path === '/') await navigation(page, width)

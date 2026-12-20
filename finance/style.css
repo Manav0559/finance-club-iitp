@@ -271,6 +271,23 @@ footer{position:relative;overflow:hidden;border:0!important}.has-js:not(.no-hall
   --sheen:rgba(255,255,255,.88); --shadow:0 14px 44px #134b8120;
 }
 ::selection {background:var(--green);color:var(--on-accent)}
+/* Limit the circular wipe to theme changes. Keep page navigation independent. */
+.theme-reveal::view-transition {pointer-events:none}
+.theme-reveal::view-transition-group(root),
+.theme-reveal::view-transition-old(root),
+.theme-reveal::view-transition-new(root) {
+  animation:none;
+  mix-blend-mode:normal;
+}
+@media (prefers-reduced-motion:no-preference) {
+  .theme-reveal::view-transition-new(root) {
+    animation:reveal-theme 900ms cubic-bezier(.22,.78,.22,1) both;
+  }
+}
+@keyframes reveal-theme {
+  from {clip-path:circle(0px at var(--reveal-origin))}
+  to {clip-path:circle(var(--reveal-radius) at var(--reveal-origin))}
+}
 html:not(.lenis),html.lenis {scroll-padding-top:84px}
 .top {min-height:77px;background:color-mix(in srgb,var(--bg) 75%,transparent);backdrop-filter:blur(26px) saturate(140%);z-index:12}
 .top .in {min-height:76px;gap:16px}
