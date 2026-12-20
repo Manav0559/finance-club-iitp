@@ -107,6 +107,8 @@ if (id) {
     $('#filters').append(a);
   }
   search.oninput=renderList;
+  renderList(); // Show the archive while the Render service starts.
+  $('#empty').hidden=true;
   try { posts=(await api('posts')).posts; }
   catch (err) { $('#api-message').textContent=err.message; }
   loading.hidden=true;

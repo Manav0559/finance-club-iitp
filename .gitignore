@@ -21,3 +21,4 @@ backend/.local-data/
 # Keep historical reviews and build caches local.
 /revamp-docs/
 /cache/
+.vercel/

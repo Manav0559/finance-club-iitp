@@ -66,8 +66,8 @@ async function throttle(pool, bucket, max) {
   if (hits > max) fail(429, 'Too many attempts. Try again in 15 minutes.');
 }
 
-export function createApp(pool, env = process.env) {
-  const auth = authConfig(env);
+export function createApp(pool, env = process.env, {readOnly = false} = {}) {
+  const auth = readOnly ? null : authConfig(env);
   const origin = env.ALLOWED_ORIGIN;
   const registrationLimit = Number(env.REGISTER_LIMIT ?? 120);
   if (!Number.isSafeInteger(registrationLimit) || registrationLimit < 1)
@@ -78,6 +78,8 @@ export function createApp(pool, env = process.env) {
   async function route(req, ip) {
     const path = new URL(req.url).pathname;
     const method = req.method;
+    if (readOnly && (method !== 'GET' || !/^\/api\/posts(?:\/|$)/.test(path)))
+      fail(503, 'Publishing and registration are disabled for this preview.');
     if (method === 'POST' && path === '/api/login') {
       await throttle(pool, 'login:' + ip, 6);
       if (!await auth.verify(await json(req))) fail(401, 'Incorrect email or password.');

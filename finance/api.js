@@ -14,7 +14,7 @@ export async function api(path, {method='GET', data, token}={}) {
         ...(token ? {Authorization:'Bearer ' + token} : {})
       },
       body:data ? JSON.stringify(data) : undefined,
-      signal:AbortSignal.timeout(25000)
+      signal:AbortSignal.timeout(90000)
     });
     result = await response.json();
   } catch {
