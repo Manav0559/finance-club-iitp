@@ -109,3 +109,11 @@ test('no late registration, cross-event check-ins, or orphaned registrations', a
   await send('admin/posts/'+live,200,{token,method:'DELETE'});
   assert.deepEqual((await app.db.query('SELECT id FROM club.registrations')).rows,[]);
 });
+
+test('Render preview permits public reads without editor credentials and refuses writes', async () => {
+  const handle = createApp(app.db, {ALLOWED_ORIGIN:origin}, {readOnly:true});
+  await send('posts',200,{handle});
+  await send('login',503,{handle,data:{}});
+  await send('admin/posts',503,{handle});
+  await send('posts/00000000-0000-0000-0000-000000000000/register',503,{handle,data:{}});
+});
