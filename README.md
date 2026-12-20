@@ -2,6 +2,17 @@
 
 The public site, searchable roadmap, publications, event registration and club editor run on one origin. The landing page uses the club's 3D candlestick mark, independently animated glass cubes and a reduced-motion mode. A theme switch works across pages.
 
+## Temporary Vercel and Render deployment
+
+Use branch `codex/vercel-render-deploy`. The Render blueprint in [render.yaml](render.yaml) runs the API on Node 24 with a private PostgreSQL 17 database in Singapore. The service checks the idempotent initial schema at startup. Deploy new backend commits manually on Render. Check [database readiness](https://iitp-finance-club-api.onrender.com/healthz) and [public entries](https://iitp-finance-club-api.onrender.com/api/posts).
+
+Vercel serves the files built by `node scripts/vercel.mjs`. [vercel.json](vercel.json) routes `/api/*` to that Render service and sets response headers. For a standalone dashboard or CLI upload, run `node scripts/vercel.mjs --folder` and upload only the generated public directory with its routing config. Rebuild and redeploy it after frontend changes. Check that `/api/posts` returns JSON on the Vercel domain.
+
+The preview is read-only while both editor variables are absent. To enable publishing and registration, set `ALLOWED_ORIGIN` to the exact public Vercel HTTPS origin, then supply `ADMIN_EMAIL` and `ADMIN_PASSWORD_HASH` on Render and redeploy. Generate a fresh hash with `pnpm hash-password`. The service uses shared throttling across visitors until trusted client address forwarding is configured. Verify login and capacity with fictional data before inviting attendees.
+
+[Free Render PostgreSQL expires after 30 days](https://render.com/docs/free#30-day-limit). Export any data worth keeping before expiry. Free API instances also sleep when idle. The static archive remains available during startup.
+
+
 ## Run on this computer
 
 Use Node.js 24 and pnpm 11.25.0. From the project folder, install once and start the preview.
@@ -37,7 +48,7 @@ One editor account is supported. Sessions last four hours and live in browser me
 
 The browser checks need Chrome or a `CHROME_PATH` executable. The Docker test creates its own short-lived database. It does not use the preview's data or any external database.
 
-## Deploy later on AWS
+## Optional AWS deployment
 
 Use **AWS Amplify Gen 3 Basic**. [AWS pricing](https://aws.amazon.com/amplify/pricing/) lists hosting and a serverless PostgreSQL backend together on Basic. At the time of preparation, Basic includes 1 GB per database and 100 backend capacity-unit hours per month per backend. Basic pauses resources at applicable limits. [AWS documents a separate pause after seven idle days](https://docs.aws.amazon.com/amplify/latest/userguide/deploy-backend.html). Confirm the account, region, current plan and allowances before launch. This project does not provision RDS, a separate API Gateway or S3 upload bucket.
 
