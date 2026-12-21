@@ -7,6 +7,7 @@ import {createServer} from 'node:net';
 import assert from 'node:assert/strict';
 import pg from 'pg';
 import {hashPassword} from '../backend/auth.mjs';
+import {exerciseRender} from './render-flow.mjs';
 import {exercise} from './browser-flow.mjs';
 
 const email='admin@example.org', password=randomBytes(26).toString('hex');
@@ -26,10 +27,21 @@ try {
     try { await db.query('SELECT 1');break; }
     catch(err){if(i===49)throw err;await delay(300);}
   }
+  let previous;
   for(const sql of (await readdir('migrations')).filter(s=>s.endsWith('.sql')).sort()) {
     await db.query(await readFile('migrations/'+sql,'utf8'));
     console.log('✓ Applied '+sql+' on PostgreSQL 17');
+    if(sql==='20261219093000_club.sql'){
+      previous=(await db.query("INSERT INTO club.posts(type,title,summary,body,author,starts_at,venue,capacity) "+
+        "VALUES ('event','Existing','Text','Text','Club',now(),'Hall',2) RETURNING id")).rows[0].id;
+      await db.query("INSERT INTO club.registrations(post_id,name,email) VALUES ($1,'Test','legacy@example.org')",[previous]);
+    }
   }
+  const retained=await db.query('SELECT wing,settings,email FROM club.posts p JOIN club.registrations r ON p.id=r.post_id WHERE p.id=$1',[previous]);
+  assert.deepEqual(retained.rows,[{wing:'club',settings:{},email:'legacy@example.org'}]);
+  await db.query('DELETE FROM club.posts WHERE id=$1',[previous]);
+  console.log('✓ Legacy event and attendee retained under master control');
+  await exerciseRender({connectionString,email,password});
   const socket=createServer().listen(0,'127.0.0.1');
   await once(socket,'listening');
   const port=String(socket.address().port);

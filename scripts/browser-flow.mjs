@@ -14,7 +14,7 @@ export async function exercise({origin,email,password}) {
       page.on('console',msg=>{if(msg.type()==='error' && !msg.text().includes('WebGL')) errors.push(msg.text().slice(0,150));});
     }
     await visitor.setViewportSize({width:390,height:844});
-    await admin.goto(origin+'/admin.html');
+    await admin.goto(origin+'/api/studio');
     await admin.fill('#login [name="email"]',email);
     await admin.fill('#login [name="password"]',password);
     await admin.click('#login button');

@@ -26,6 +26,11 @@ async function open(width, reducedMotion = 'reduce') {
   page.on('console', msg => {
     if (msg.type() === 'error') issues.push(msg.text())
   })
+  if(process.env.DEBUG_QA){
+    page.on('pageerror',console.error)
+    page.on('response',async r=>{if(r.status()>=400)console.error(r.status(),r.url(),await r.text().catch(()=>''))})
+    page.on('console',m=>{if(m.type()==='error')console.error(m.text())})
+  }
   await page.route('**/*', async route => {
     const req = route.request()
     const url = new URL(req.url())
@@ -33,10 +38,10 @@ async function open(width, reducedMotion = 'reduce') {
     const path = url.pathname
     if (path.startsWith('/api/')) {
       const res = await app.fetch(new Request(url, {
-        method: req.method(), headers: req.headers(), body: req.postDataBuffer(),
+        method: req.method(), headers: await req.allHeaders(), body: req.postDataBuffer(),
       }), '127.0.0.1')
       return route.fulfill({
-        body: await res.text(), headers: Object.fromEntries(res.headers), status: res.status,
+        body: Buffer.from(await res.arrayBuffer()), headers: Object.fromEntries(res.headers), status: res.status,
       })
     }
     const asset = path === '/' ? 'index.html' : path.slice(1)
@@ -156,7 +161,7 @@ async function roadmap(page) {
 
 async function workflow() {
   const admin = await open(1280)
-  await admin.goto(origin + '/admin.html')
+  await admin.goto(origin + '/api/studio')
   await admin.fill('#login [name=email]', app.email)
   await admin.fill('#login [name=password]', app.password)
   await admin.click('#login button')
@@ -169,6 +174,8 @@ async function workflow() {
     startsAt: start, capacity: '12', venue: 'Lecture Hall 1',
   })) await admin.fill(`#edit [name=${name}]`, value)
   await admin.check('#edit [name=registrationOpen]')
+  await admin.check('#edit [name=submit]')
+  await admin.fill('#edit [name=deadline]', start)
   await check(admin, 'event editor')
   await admin.click('#preview')
   assert.equal(await admin.textContent('#sample h1'), title)
@@ -177,6 +184,14 @@ async function workflow() {
   await admin.locator('#entries h2', {hasText: title}).waitFor()
   const visitor = await open(375)
   await visitor.goto(origin + '/club.html?type=event')
+  const phases = await visitor.evaluate(async () => {
+    const { phase } = await import('/api.js')
+    const p = { startsAt: new Date(1000).toISOString(), settings: { endsAt: new Date(3000).toISOString() } }
+    const stages = [999, 1000, 2999, 3000].map(time => phase(p, time))
+    p.settings.cancelled = true
+    return [...stages, phase(p, 2000)]
+  })
+  assert.deepEqual(phases, ['Upcoming', 'Running', 'Running', 'Past', 'Cancelled'])
   await visitor.fill('#search', 'strategy')
   await visitor.locator('#feed a', {hasText: title}).click()
   await visitor.waitForSelector('#join:not([hidden])')
@@ -186,19 +201,96 @@ async function workflow() {
   await visitor.fill('#join [name=email]', 'attendee@example.org')
   await visitor.click('#join button')
   await visitor.locator('#join').waitFor({ state: 'hidden' })
-  await visitor.close()
+  await visitor.waitForSelector('#receipt:visible')
+  const receipt = await visitor.inputValue('#code')
+  assert.ok(receipt.length >= 20)
+  await visitor.setInputFiles('#send [name=work]', {
+    name: 'case.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\nA case study\n%%EOF')
+  })
+  await visitor.click('#send button')
+  await visitor.waitForSelector('#response:has-text("Submission received")')
+  await check(visitor, 'submission receipt')
   await admin.click('#refresh')
   await admin.getByRole('button', { name: 'Attendance (1)' }).click()
   await admin.getByRole('button', { name: 'Check in', exact: true }).click()
   await admin.getByRole('button', { name: 'Undo check-in' }).waitFor()
   assert.match(await admin.textContent('#counts'), /1 checked in/)
   await check(admin, 'roster')
+  await admin.click('#guests button:has-text("Review")')
+  await admin.selectOption('#modal [name=status]', 'Selected')
+  await admin.fill('#modal [name=feedback]', 'Clear analysis')
+  await admin.fill('#modal [name=place]', '1')
+  await admin.fill('#modal [name=score]', '93')
+  await admin.fill('#modal [name=publicLabel]', 'Team Alpha')
+  await admin.click('#modal form button')
+  await admin.waitForSelector('#guests :text("Selected")')
+  await visitor.click('#check')
+  await visitor.waitForSelector('#response:has-text("not available yet")')
+  await admin.click('#done')
+  await admin.click('#entries button:has-text("Edit")')
+  await admin.fill('#edit [name=announcement]', 'Congratulations!')
+  await admin.check('#edit [name=resultsPublished]')
+  await admin.click('#publish')
+  await admin.waitForSelector('#entries:visible')
+  await visitor.reload()
+  await visitor.waitForSelector('.outcome:has-text("Team Alpha")')
+  assert.doesNotMatch(await visitor.textContent('#reader'), /Clear analysis|attendee@/)
+  await visitor.fill('#code', receipt)
+  await visitor.click('#check')
+  await visitor.waitForSelector('#response:has-text("Clear analysis")')
+  assert.match(await visitor.textContent('#response'), /Score 93/)
+  await admin.click('[data-group=users]')
+  await admin.click('#invite')
+  await admin.fill('#modal [name=email]', 'wing@example.org')
+  await admin.fill('#modal [name=password]', app.password)
+  await admin.selectOption('#modal [name=wing]', 'investing')
+  await admin.click('#modal form button')
+  await admin.waitForSelector('#editors :text("wing@example.org")')
+  const editor = await open(375)
+  await editor.goto(origin + '/api/studio')
+  await editor.fill('#login [name=email]', 'wing@example.org')
+  await editor.fill('#login [name=password]', app.password)
+  await editor.click('#login button')
+  await editor.waitForSelector('#entries > *')
+  assert.equal(await editor.isVisible('[data-group=users]'), false)
+  assert.doesNotMatch(await editor.textContent('#entries'), /Finance & strategy/)
+  await editor.click('[data-group=learn]')
+  await editor.click('#create')
+  await editor.selectOption('#edit [name=type]', 'course')
+  assert.ok(await editor.isDisabled('#edit [name=wing]'))
+  await editor.fill('#edit [name=title]', 'Portfolio foundations')
+  await editor.fill('#edit [name=summary]', 'Build a portfolio')
+  await editor.fill('#edit [name=body]', 'Study course')
+  await editor.click('#add-step')
+  await editor.fill('#steps input:first-of-type', 'Risk and return')
+  await check(editor, 'mobile course editor')
+  await editor.click('#publish')
+  await editor.waitForSelector('#entries:has-text("Portfolio foundations")')
+  await visitor.goto(origin + '/roadmap.html#investing-1')
+  await visitor.waitForSelector('#wing-library:has-text("Portfolio foundations")')
+  await visitor.goto(origin + '/roadmap.html#consulting-1')
+  await visitor.waitForSelector('#consulting-1')
+  assert.doesNotMatch(await visitor.textContent('#wing-library'), /Portfolio foundations/)
+  await admin.click('[data-group=all]')
+  await admin.click('#refresh')
+  await admin.waitForSelector('#entries:has-text("Portfolio foundations")')
+  if (process.env.DEBUG_QA) {
+    await admin.screenshot({path:'.test-output/studio.png'})
+    await editor.screenshot({path:'.test-output/studio-mobile.png'})
+  }
+  await check(editor, 'wing account home')
+  await admin.click('#theme-toggle')
+  await admin.waitForSelector('html[data-theme=light]')
+  await check(admin, 'master account light theme')
+  await editor.close()
+  await visitor.close()
   const logout = admin.waitForResponse(origin + '/api/logout')
   await admin.click('#logout')
   assert.ok((await logout).ok())
-  assert.equal(await admin.textContent('#guests'), '')
+  await admin.waitForSelector('#gate')
+  assert.equal(await admin.locator('#guests').count(), 0)
   await admin.close()
-  console.log('Passed editor, registration, attendance and sign-out flow')
+  console.log('Passed event, attendance, file upload, review, results, wing accounts, course and sign-out flow')
 }
 
 try {
@@ -208,7 +300,7 @@ try {
     await themeReveal(width)
     const page = await open(width)
     for (const theme of ['dark', 'light']) {
-      for (const path of ['/', '/roadmap.html#investing-1', '/club.html', '/admin.html']) {
+      for (const path of ['/', '/roadmap.html#investing-1', '/club.html', '/api/studio']) {
         await page.goto(origin + path)
         if (path === '/' && theme === 'light') await page.click('#theme-toggle')
         assert.equal(await page.getAttribute('html', 'data-theme'), theme)

@@ -96,3 +96,21 @@
   .fc-cover {width:calc(100% + 44px);margin:-22px -22px 4px}
   .fc-row {gap:8px}
 }
+.catalog-tools {margin-bottom:26px;align-items:end}
+.catalog-tools label {gap:6px;flex:1 1 165px}
+#delivery,.outcome {margin-block:30px}
+#delivery {display:grid;gap:16px}
+#delivery .btn {justify-self:start}
+#delivery p,#booking p {margin:0 0 10px;white-space:pre-wrap}
+#response,#guidelines {overflow-wrap:anywhere;white-space:pre-wrap}
+#receipt code {display:inline-block;background:var(--panel);border-radius:10px;padding:10px;margin:0 10px 8px 0;user-select:all;color:var(--green)}
+.fc-story .btn {margin:8px 12px 8px 0;max-width:100%;white-space:normal}
+.fc-steps li {margin-bottom:20px;padding:0 0 18px 8px;border-bottom:1px solid var(--line)}
+.fc-steps p {margin:4px 0}
+.outcome h2 {margin-top:0}
+#wing-library:empty {display:none}
+#wing-library {margin-bottom:36px;min-width:0}
+#wing-library .fc-grid {grid-template-columns:repeat(auto-fit,minmax(min(100%,265px),1fr))}
+#wing-library h2 {margin:36px 0 18px;font-size:1.7rem}
+#wing-library h3 {font-size:1.35rem;color:var(--text);letter-spacing:-.02em;text-transform:none}
+#wing-library a {text-decoration:none;color:var(--text)}

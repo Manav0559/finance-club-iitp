@@ -57,7 +57,7 @@ async function serve(req,res) {
       const options = {method:req.method,headers:req.headers};
       if (!['GET','HEAD'].includes(req.method)) Object.assign(options,{body:req,duplex:'half'});
       const response = await app.fetch(new Request(url,options), req.socket.remoteAddress);
-      return res.writeHead(response.status,Object.fromEntries(response.headers)).end(await response.text());
+      return res.writeHead(response.status,Object.fromEntries(response.headers)).end(Buffer.from(await response.arrayBuffer()));
     }
     const name = url.pathname === '/' ? 'index.html' : url.pathname.slice(1);
     const type = types[extname(name)];

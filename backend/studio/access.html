@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en"><head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <title>Staff sign-in • Finance Club IIT Patna</title>
+  <link rel="icon" href="/assets/logo.svg">
+  <script src="/theme.js"></script>
+  <link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/club-ui.css">
+  <script type="module" src="/api/studio/access.js"></script>
+</head>
+<body class="fc-page">
+  <main class="wrap fc-main">
+    <div id="gate" class="fc-pane">
+      <div class="fc-heading" style="margin:0 0 16px"><div class="fc-label">Finance Club · IIT Patna</div>
+        <button id="theme-toggle" type="button" class="btn" aria-label="Switch theme"></button></div>
+      <h1>Club studio</h1>
+      <p>Sign in with your master or wing account.</p>
+      <form id="login" method="post" action="/api/studio/login">
+        <label>Email address<input type="email" name="email" required autocomplete="username"></label>
+        <label>Password<input type="password" name="password" required autocomplete="current-password"></label>
+        <button class="btn main">Sign in →</button>
+      </form>
+      <p role="alert" id="notice"></p>
+      <a href="/">← Return to website</a>
+    </div>
+  </main>
+</body></html>

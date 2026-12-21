@@ -2,9 +2,15 @@
 
 The public site, searchable roadmap, publications, event registration and club editor run on one origin. The landing page uses the club's 3D candlestick mark, independently animated glass cubes and a reduced-motion mode. A theme switch works across pages.
 
+## Review this change
+
+Use `abhav-admin-studio` for review. Run the local preview below against disposable data. The studio entry point is `/api/studio`. There is no public navigation link, static panel or public registration for editors. Only the sign-in page and its sign-in script are available before authentication. Bookmark the direct URL for staff.
+
+A cloud preview needs a matching backend. The existing [Vercel rewrite](vercel.json) targets the current Render API. For an isolated preview, use a separate PostgreSQL database, run this branch on a preview service, point that preview's rewrite at it, and set the server's `ALLOWED_ORIGIN` to the exact preview URL. Verify both halves there with fictional accounts. Never test changes against the production roster.
+
 ## Temporary Vercel and Render deployment
 
-Use branch `codex/vercel-render-deploy`. The Render blueprint in [render.yaml](render.yaml) runs the API on Node 24 with a private PostgreSQL 17 database in Singapore. The service checks the idempotent initial schema at startup. Deploy new backend commits manually on Render. Check [database readiness](https://iitp-finance-club-api.onrender.com/healthz) and [public entries](https://iitp-finance-club-api.onrender.com/api/posts).
+The current blueprint tracks `codex/vercel-render-deploy`. The Render blueprint in [render.yaml](render.yaml) runs the API on Node 24 with a private PostgreSQL 17 database in Singapore. The server applies SQL in [migrations](migrations) on startup. Back up PostgreSQL before upgrading. To roll out after review, update that branch, deploy the API manually on Render, check readiness and then publish the corresponding Vercel build. Keep the existing database and master settings. Check [database readiness](https://iitp-finance-club-api.onrender.com/healthz) and [public entries](https://iitp-finance-club-api.onrender.com/api/posts).
 
 Vercel serves the files built by `node scripts/vercel.mjs`. [vercel.json](vercel.json) routes `/api/*` to that Render service and sets response headers. For a standalone dashboard or CLI upload, run `node scripts/vercel.mjs --folder` and upload only the generated public directory with its routing config. Rebuild and redeploy it after frontend changes. Check that `/api/posts` returns JSON on the Vercel domain.
 
@@ -22,27 +28,33 @@ pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-Open [the home page](http://127.0.0.1:8787/), [publications](http://127.0.0.1:8787/club.html), [events](http://127.0.0.1:8787/club.html?type=event) or [club admin](http://127.0.0.1:8787/admin.html). On Windows, `./preview.ps1` starts the installed preview in the background and prints its process ID. Only run one instance per database.
+Open [the home page](http://127.0.0.1:8787/), [publications](http://127.0.0.1:8787/club.html), [events](http://127.0.0.1:8787/club.html?type=event) or [Club studio](http://127.0.0.1:8787/api/studio). On Windows, `./preview.ps1` starts the installed preview in the background on [port 8791](http://127.0.0.1:8791/api/studio) and prints its process ID. Only run one instance per database.
 
-The first launch creates a random local password. Open `backend/.data/login.json` on your own computer for the email and password. Never copy that password into AWS. This workspace may sync to OneDrive, so use fictional attendee information for testing. The on-disk local PostgreSQL engine is PGlite. Development data stays separate from Amplify.
+The first launch creates a random local password. Open `backend/.data/login.json` on your own computer for the email and password. Keep the local password off deployed services. This workspace may sync to OneDrive, so use fictional attendee information for testing. The on-disk local PostgreSQL engine is PGlite. Development data stays separate from Amplify.
 
-## Publish a club update
+## Run the club through Studio
 
-1. Sign in to **Club admin** and select **New entry**.
-2. Choose Blog, Write-up, Report or Event. Add an author, title, short summary and body. Use blank lines between paragraphs. A line starting with `## ` after a blank line creates a section heading. You can link to a publicly readable HTTPS resource, such as a PDF.
-3. For an event, enter the venue, capacity and start time in India Standard Time. Enable registration if you want to collect names and email addresses. Registration closes at the start time, at capacity or when you turn it off.
-4. **Preview** shows the article. **Save draft** keeps it private. **Publish** makes it visible on the site. The three most recently created published entries also appear on the home page.
-5. Select **Attendance** beside an event to find a participant, check them in or undo a mistake. Use **Refresh list** to fetch new signups. Moving an entry to drafts preserves its roster. Deleting the event also deletes its roster.
+**Access.** The existing server-configured account is the master. It sees club-wide content and all four wings. Existing database entries start as club-wide. Use **Edit → Wing** to assign an entry and its registrations and submissions to a wing. Under **Wing accounts**, create individual accounts for Investing, Consulting, Product Management or Marketing & Design. Editors see every entry in their assigned wing. The server checks scope for every edit, file, roster and review. Only the master can change access, reset passwords, disable or remove accounts. Saving an account change ends that editor's sessions. Removing an account keeps its work.
 
-One editor account is supported. Sessions last four hours and live in browser memory. Save drafts before reloading, leaving the page or stepping away. The site does not send emails, verify attendees' email ownership or store uploaded files.
+**Publish.** Choose **New entry**. Add an author, title, summary and details. Separate paragraphs with blank lines. Start a heading with `## `. Add an HTTPS resource or attach a file. **Preview** shows the article. **Save draft** keeps it private. Published entries can be updated, duplicated, withdrawn or deleted. Duplicating copies the text and settings, omitting attachments, participants and results. If a file change fails after saving, the entry stays in drafts for correction. The home page displays the newest published entries.
+
+**Learning.** Choose a roadmap, course or study material. Set its level, prerequisites, duration and position. Add and reorder up to 40 linked steps. Published materials and upcoming or running events appear on the relevant wing's roadmap. Club-wide entries appear across wings. The existing static handbook and historical archive remain available and are maintained in source.
+
+**Events.** Choose a competition, workshop, meeting, webinar, talk, quiz or another event. Specify the start and end in India Standard Time. Status follows those times automatically. Cancellation stops participation. Add eligibility, contact, programme rounds, venue, and a public HTTPS meeting link for online or hybrid events. Anyone can read a published meeting link. For registration, set an optional opening and closing time. The default window runs from publication to the event start. Capacity counts individual registrations or teams. A team lead supplies its name and size. Team limits lock after the first signup.
+
+**Submissions.** Enable collection, select accepted formats, set a deadline, and optionally choose a start, replacement policy, instructions and a per-file limit. Each registration receives one private code while collection is enabled. Keep it to upload one file or link and check results. A replacement is possible only before review and the deadline when enabled. For lost codes or earlier registrations, verify the participant's identity and use **Attendance → Reissue code** to invalidate the old code and share the new one privately. The site does not send emails or verify email ownership.
+
+**Results.** Under **Attendance**, search participants, check them in, correct attendance and export a private CSV. Choose **Review** to download work, record a decision, score, rank and give feedback. Only an explicitly entered public display name and its rank appear on the leaderboard. To release decisions, edit the event, add an announcement and optional results attachment or link, tick **Release results** and publish. Check the contents of public attachments yourself. Private feedback and scores are visible to authorised organisers and the code holder. Unpublish the event to retain its data privately. Deleting the event permanently removes attachments, registrations and submissions.
+
+[Backend notes](backend/README.md) cover configuration, storage limits and handling untrusted uploads.
 
 ## Verify locally
 
 | Command | What it covers |
 | --- | --- |
-| `pnpm test` | Nine API and database checks including session expiry, access control, draft visibility and event rules |
+| `pnpm test` | API and database checks covering roles, sessions, draft visibility, event windows, upload limits and private results |
 | `pnpm test:browser` | Chrome, Playwright and axe checks across light and dark themes, phone and desktop layouts, keyboard navigation, reduced motion and editor workflows |
-| `pnpm build` then `pnpm test:postgres` | Production server against an isolated Docker PostgreSQL 17 instance, including concurrent bookings for one seat |
+| `pnpm build` then `pnpm test:postgres` | Render API and Next.js against an isolated Docker PostgreSQL 17 instance, including file round trips and concurrent bookings for one seat |
 | `pnpm run build:amplify` | AWS adapter, deployment manifest, static assets and server bundle under `.amplify/` |
 | `pnpm audit --prod` | Published npm advisories for production dependencies |
 

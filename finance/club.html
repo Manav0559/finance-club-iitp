@@ -23,6 +23,12 @@
         <nav id="filters" class="fc-row" aria-label="Filter by category"></nav>
         <input type="search" id="search" placeholder="Search the club" aria-label="Search publications and events">
       </div>
+      <div class="fc-row catalog-tools">
+        <label>Wing<select id="wing"><option value="">All wings</option></select></label>
+        <label>Event status<select id="phase"><option value="">All dates</option><option>Upcoming</option><option>Running</option><option>Past</option><option>Cancelled</option></select></label>
+        <label>Event type<select id="kind"><option value="">All kinds</option><option>Event</option><option>Workshop</option><option>Meeting</option><option>Competition</option><option>Webinar</option><option>Talk</option><option>Quiz</option><option>Other</option></select></label>
+        <label>Mode<select id="mode"><option value="">All modes</option><option>In person</option><option>Online</option><option>Hybrid</option></select></label>
+      </div>
       <p id="api-message" role="status"></p>
       <div id="feed" class="fc-grid"></div>
       <p id="empty" hidden role="status"></p>
@@ -42,11 +48,32 @@
             <label>Full name<input required name="name" autocomplete="name" maxlength="100"></label>
             <label>Email address<input required type="email" name="email" autocomplete="email" maxlength="254"></label>
           </div>
+          <div class="fc-pair" id="team" hidden>
+            <label>Team name<input name="team" maxlength="100" disabled required></label>
+            <label>Team size<input name="members" type="number" disabled required></label>
+          </div>
           <small>Organisers will use your name and email to manage registration and attendance.</small>
           <button class="btn main" type="submit">Register for event</button>
         </form>
         <p id="result" role="status"></p>
+        <div id="receipt" hidden>
+          <p>Save this private code now. You’ll need it to submit your work and check your result. It won’t be emailed to you.</p>
+          <code></code><button type="button" class="btn" id="copy-code">Copy code</button>
+        </div>
       </aside>
+      <div id="delivery" class="fc-pane" hidden>
+        <h2>Submissions & feedback</h2>
+        <p id="rules"></p>
+        <p id="guidelines"></p>
+        <label>Private registration code<input id="code" autocomplete="off" maxlength="40" spellcheck="false"></label>
+        <button class="btn" id="check">Check my submission & result</button>
+        <form id="send" method="post" hidden>
+          <label id="file-choice">Submission file<input type="file" name="work"></label>
+          <label id="url-choice">Submission link<input type="url" name="link" placeholder="https://" maxlength="2048" pattern="https://.+"></label>
+          <button class="btn main" type="submit">Submit work</button>
+        </form>
+        <div id="response" role="status"></div>
+      </div>
     </div>
     <p id="loading" role="status">Loading club updates…</p>
   </main>

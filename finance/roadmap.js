@@ -19,7 +19,8 @@ function render(){
  if(p.note)b+=`<div class="note">${esc(p.note)}</div>`;
  if(p.stages)b+=p.stages.map((s,i)=>stage(p,s,i)).join('');
  const a=BOOK[n-1],z=BOOK[n+1];b+='<div class="pn">'+(a?`<a href="#${a.id}">← ${esc(a.title)}</a>`:'<span></span>')+(z?`<a href="#${z.id}">${esc(z.title)} →</a>`:'')+'</div>';
- doc.innerHTML=b;document.title=p.title+' | Roadmap | Finance Club, IIT Patna';
+ doc.innerHTML=b;
+ if(track(p)||p.cards){const slot=document.createElement('div');slot.id='wing-library';doc.querySelector('.banner').after(slot);window.dispatchEvent(new Event('club-track'));}document.title=p.title+' | Roadmap | Finance Club, IIT Patna';
  side.classList.remove('open');menu.setAttribute('aria-expanded','false');
  const t=h.includes('-')&&document.getElementById(h);t?t.scrollIntoView():window.scrollTo(0,0);
  if(shown){const f=(t||doc).querySelector('h1,h2');if(f){f.tabIndex=-1;f.focus({preventScroll:true})}}shown=1;

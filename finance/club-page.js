@@ -1,5 +1,6 @@
-import {api, $, kinds, date, eventState, card, el, story} from './api.js';
+import {api, $, kinds, date, wings, phase, card, el, story} from './api.js';
 
+import {showEvent} from './participate.js';
 // Read-only archive drawn from existing club records. New entries always come from PostgreSQL.
 const archive = [
   {id:'vittarang-26',type:'writeup',title:'Inside Vittarang ’26',author:'Club archive',dateLabel:'28 Mar 2026',
@@ -31,14 +32,18 @@ let posts = [];
 
 function renderList() {
   const query = search.value.trim().toLowerCase();
+  const filters=['phase','kind','mode'];
+  for(const key of filters)$('#'+key).closest('label').hidden=type!=='event';
   const matches = p => (!type || p.type===type) &&
-    [p.title,p.summary,p.author,p.venue,p.body].some(s => s?.toLowerCase().includes(query));
+    (!$('#wing').value || $('#wing').value===p.wing) &&
+    (type!=='event'||filters.every(key=>!$('#'+key).value||$('#'+key).value===(key==='phase'?phase(p):p.settings?.[key]))) &&
+    [p.title,p.summary,p.author,p.venue,p.body,wings[p.wing],p.settings?.kind,...(p.settings?.steps||[]).map(x=>x.title)].some(s => s?.toLowerCase().includes(query));
   const results = posts.filter(matches);
   if (type === 'event') {
-    const now = Date.now();
+    const priority={Running:0,Upcoming:1,Past:2,Cancelled:3};
     results.sort((a,b) => {
       const x=Date.parse(a.startsAt), y=Date.parse(b.startsAt);
-      return x>=now && y>=now ? x-y : y-x;
+      return priority[phase(a)]-priority[phase(b)] || (phase(a)==='Upcoming'?x-y:y-x);
     });
   }
   const past = (type==='event'?eventArchive:archive).filter(matches);
@@ -47,7 +52,7 @@ function renderList() {
   $('#archive').hidden = !past.length;
   $('#empty').hidden = !!(results.length || past.length);
   $('#empty').textContent = query ? 'No matches. Try another search.' : 'No entries in this category yet.';
-  if (type==='event' && !query && !results.length && !$('#api-message').textContent) {
+  if (type==='event' && !query && !filters.some(key=>$('#'+key).value) && !$('#wing').value && !results.length && !$('#api-message').textContent) {
     const link = el('a','Explore past club events →');
     link.href='index.html#events';
     $('#empty').hidden=false;
@@ -67,26 +72,7 @@ function showPost(p) {
     $('#reader').append(past);
     return;
   }
-  const form = $('#join');
-  $('#booking').hidden=false;
-  $('#status').textContent=eventState(p);
-  $('#where').textContent=p.venue+' · '+date(p.startsAt,true);
-  form.hidden = !p.registrationOpen || p.registrationCount>=p.capacity || Date.parse(p.startsAt)<=Date.now();
-  form.onsubmit = async e => {
-    e.preventDefault();
-    const submit = form.querySelector('button');
-    submit.disabled=true;
-    $('#result').textContent='Saving your registration…';
-    try {
-      await api('posts/'+p.id+'/register',{method:'POST',data:Object.fromEntries(new FormData(form))});
-      form.reset();
-      form.hidden=true;
-      $('#status').textContent='You’re registered';
-      $('#result').textContent='Your name is on the attendance list. See you there!';
-    } catch (err) {
-      $('#result').textContent=err.message;
-    } finally { submit.disabled=false; }
-  };
+  showEvent(p);
 }
 
 if (id) {
@@ -100,7 +86,17 @@ if (id) {
 } else {
   $('#library').hidden=false;
   $('#library-title').textContent=type==='event'?'Events':'Publications & events';
-  for (const [key,label] of Object.entries({'':'All',blog:'Blog',writeup:'Write-ups',report:'Reports',event:'Events'})) {
+  for(const [key,name] of Object.entries(wings))$('#wing').add(new Option(name,key));
+  for(const key of ['wing','phase','kind','mode']){
+    const field=$('#'+key);
+    if(Array.from(field.options).some(option=>option.value===params.get(key)))field.value=params.get(key);
+    field.onchange=()=>{
+      const url=new URL(location.href);
+      if(field.value)url.searchParams.set(key,field.value);else url.searchParams.delete(key);
+      history.replaceState(null,'',url);renderList();
+    };
+  }
+  for (const [key,label] of Object.entries({'':'All',blog:'Blog',writeup:'Write-ups',report:'Reports',event:'Events',roadmap:'Roadmaps',material:'Materials',course:'Courses'})) {
     const a=el('a',label);
     a.href=key?'club.html?type='+key:'club.html';
     if (key===type) a.setAttribute('aria-current','page');
@@ -113,4 +109,5 @@ if (id) {
   catch (err) { $('#api-message').textContent=err.message; }
   loading.hidden=true;
   renderList();
+  if(type==='event')setInterval(renderList,30000);
 }

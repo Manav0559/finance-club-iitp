@@ -1,0 +1,66 @@
+.studio-bar {border-bottom:1px solid var(--line);background:var(--glass);backdrop-filter:blur(22px)}
+.studio-bar .wrap {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:14px;padding-block:18px}
+.studio-bar a {text-decoration:none;font-weight:600}
+.studio-bar .btn,.fc-main .btn {padding:10px 17px;font-size:.92rem}
+.fc-main {display:grid;grid-template-columns:205px minmax(0,1fr);gap:clamp(20px,4vw,62px);padding-block:52px}
+.fc-main h1 {font-size:clamp(2rem,4vw,3.45rem)}
+.fc-main h2 {font-size:1.45rem}
+.fc-main .fc-item h2 {font-size:1.23rem;margin-bottom:6px}
+.fc-heading:first-child {margin-top:0}
+#rail {align-self:start;position:sticky;top:20px;padding-block:12px}
+#tabs {display:grid;gap:7px}
+#tabs button {text-align:left;cursor:pointer;padding:12px 16px;border:1px solid transparent;font:inherit;font-weight:500;background:none;color:var(--soft);border-radius:14px}
+#tabs button:hover {color:var(--text);background:var(--glass)}
+#tabs button[aria-current] {background:color-mix(in srgb,var(--green) 9%,transparent);border-color:color-mix(in srgb,var(--green) 22%,transparent);color:var(--green)}
+#identity {border-top:1px solid var(--line);margin-top:28px;padding-top:20px;font-size:.94rem}
+#stats {display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-block:24px}
+#stats div {display:grid;gap:4px;padding:18px 20px;border-radius:18px;background:var(--glass);border:1px solid var(--line)}
+#stats strong {font-size:1.9rem;line-height:1.2;letter-spacing:-.05em}
+#stats span {color:var(--soft);font-size:.9rem}
+#stats div:first-child strong {color:var(--green)}
+.tools {margin:22px 0}
+.fc-main .tools>* {flex:1 0 148px;min-width:0;max-width:100%}
+.fc-main .tools .btn {flex:0 1 auto;white-space:nowrap}
+.fc-main .tools input[type=search]{flex:1.7 0 190px}
+.blank h2 {margin-bottom:10px}
+.blank p,.fc-item small {color:var(--soft)}
+.block {display:grid;min-width:0;gap:18px}
+.lesson {background:var(--glass);padding:18px;border-radius:16px;border:1px solid var(--line)}
+.save-bar {position:sticky;bottom:10px;border-radius:22px;border:1px solid var(--line);background:color-mix(in srgb,var(--panel) 90%,transparent);backdrop-filter:blur(24px);box-shadow:var(--shadow);padding:14px}
+#modal {width:min(94vw,570px);padding:28px;max-height:92svh;background:var(--panel);border:1px solid var(--line);border-radius:22px;color:var(--text)}
+#modal h2 {margin-bottom:20px}
+#modal::backdrop {background:#010810ac;backdrop-filter:blur(10px)}
+#modal code {user-select:all;display:block;margin-block:14px;overflow-wrap:anywhere;color:var(--green)}
+#modal p {margin-block:14px}
+#notice:not(:empty){background:var(--panel);padding:14px;border:1px solid var(--line);border-radius:12px}
+@media(max-width:900px){
+  .fc-main {grid-template-columns:minmax(0,1fr);padding-block:20px}
+  #rail {position:static}
+  #rail>.fc-label {display:none}
+  #identity {margin:10px 0 0;padding-top:8px;display:flex;flex-wrap:wrap;gap:6px 14px}
+  #tabs {display:flex;flex-wrap:wrap;gap:2px}
+  #tabs button {font-size:.92rem;padding:8px 10px}
+}
+@media(max-width:620px){
+  #stats {grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-block:14px}
+  #stats div {display:flex;align-items:center;gap:8px;padding:7px 11px;border-radius:12px}
+  #stats strong {font-size:1.25rem}
+  #stats span {font-size:.82rem}
+  .fc-main {gap:8px;padding-block:8px}
+  .fc-main .fc-heading {margin-block:10px;gap:10px}
+  #notice:not(:empty) {margin:6px 0;padding:6px;font-size:.9rem}
+  .tools {margin:14px 0}
+  #rail {padding-block:4px}
+  #tabs button {padding:8px 9px}
+  .studio-bar .fc-row a {display:none}
+  .studio-bar .brand {gap:6px}
+  .studio-bar .brand img {width:26px;height:26px}
+  .studio-bar #theme-toggle {padding:9px}
+  #panes {min-width:0}
+  .studio-bar .wrap {padding:14px 18px;font-size:.85rem}
+  .studio-bar .brand {font-size:1.05rem}
+  .studio-bar .btn,.fc-main .btn {padding:9px 13px}
+  .fc-main .fc-pane {padding:18px}
+  .fc-main .tools input[type=search]{flex-basis:100%}
+  .save-bar {bottom:4px;padding:10px}
+}

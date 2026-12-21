@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <title>Club studio • Finance Club IIT Patna</title>
+  <link rel="icon" href="/assets/logo.svg">
+  <script src="/theme.js"></script>
+  <link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/club-ui.css">
+  <link rel="stylesheet" href="/api/studio/studio.css">
+  <script type="module" src="/api/studio/desk.js"></script>
+</head>
+<body class="fc-page">
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="studio-bar"><div class="wrap">
+    <a class="brand" href="/"><img src="/assets/logo.svg" alt="" width="32" height="32">Club studio</a>
+    <div class="fc-row"><a href="/" target="_blank" rel="noopener">View website ↗</a><button id="theme-toggle" type="button" class="btn" aria-label="Switch theme"></button><button class="btn" id="logout">Sign out</button></div>
+  </div></header>
+  <main id="main" class="wrap fc-main">
+    <aside id="rail">
+      <div class="fc-label">Workspace</div>
+      <nav aria-label="Studio sections" id="tabs">
+        <button data-group="all">All entries</button>
+        <button data-group="events">Events</button>
+        <button data-group="learn">Learning</button>
+        <button data-group="posts">Publications</button>
+        <button data-group="users" hidden>Wing accounts</button>
+      </nav>
+      <div id="identity"><strong id="role"></strong><small id="account"></small></div>
+    </aside>
+    <div id="panes">
+      <p id="notice" role="status" tabindex="-1"></p>
+      <div id="desk">
+        <div class="fc-heading"><h1 id="desk-title">All entries</h1><button id="create" class="btn main">+ New entry</button></div>
+        <div id="stats"></div>
+        <div class="fc-row tools">
+          <input id="finder" type="search" placeholder="Search title or author" aria-label="Search entries">
+          <select id="wing-filter" aria-label="Filter by wing"></select>
+          <select id="state-filter" aria-label="Filter by status">
+            <option value="">All statuses</option><option>Published</option><option>Draft</option><option>Upcoming</option>
+            <option>Running</option><option>Past</option><option>Cancelled</option>
+          </select>
+          <button class="btn" id="refresh">Refresh list</button>
+        </div>
+        <div id="entries" aria-live="polite"></div>
+      </div>
+      <div id="editor" hidden>
+        <div class="fc-heading"><h1 id="editor-title">New entry</h1><button id="cancel" class="btn">Cancel</button></div>
+        <form id="edit" method="post" autocomplete="off">
+          <div class="fc-pane block">
+            <h2>Overview</h2>
+            <div class="fc-pair">
+              <label>Category<select name="type"></select></label>
+              <label>Wing<select name="wing"></select></label>
+            </div>
+            <label>Title<input required name="title" maxlength="160"></label>
+            <label>Author or organiser<input required name="author" maxlength="100" value="Finance Club, IIT Patna"></label>
+            <label>Summary<textarea name="summary" maxlength="500" required rows="2"></textarea></label>
+            <label>Details<textarea name="body" maxlength="30000" required rows="6"></textarea>
+            <small>Use a blank line between paragraphs. Start a heading with ## and a space.</small></label>
+            <label>Resource or report URL (optional)<input type="url" pattern="https://.+" name="link" placeholder="https://" maxlength="2048"></label>
+            <div id="resource-upload"></div>
+          </div>
+          <div id="learning" class="fc-pane block" hidden>
+            <h2>Study plan</h2>
+            <div class="fc-pair">
+              <label>Level<select name="level"><option>All levels</option><option>Beginner</option><option>Intermediate</option><option>Advanced</option></select></label>
+              <label>Estimated time<input name="duration" maxlength="100" placeholder="3 weeks"></label>
+            </div>
+            <label>Prerequisites<input name="prerequisites" maxlength="500"></label>
+            <label>Position on the roadmap<input type="number" name="order" min="1" max="999" value="1" required></label>
+          </div>
+          <div id="event" class="block" hidden>
+            <div class="fc-pane block">
+              <h2>Event schedule</h2>
+              <div class="fc-pair">
+                <label>Event type<select name="kind"><option>Event</option><option>Workshop</option><option>Meeting</option><option>Competition</option><option>Webinar</option><option>Talk</option><option>Quiz</option><option>Other</option></select></label>
+                <label>Mode<select name="mode"><option>In person</option><option>Online</option><option>Hybrid</option></select></label>
+                <label>Starts (IST)<input required type="datetime-local" name="startsAt"></label>
+                <label>Ends (IST)<input required type="datetime-local" name="endsAt"></label>
+              </div>
+              <label>Venue<input required name="venue" maxlength="200"></label>
+              <label id="meeting">Public meeting link<input type="url" name="meeting" pattern="https://.+" placeholder="https://" required></label>
+              <label>Who can join<input name="eligibility" maxlength="500"></label>
+              <label>Organiser contact<input name="contact" maxlength="250"></label>
+              <label class="fc-check"><input type="checkbox" name="cancelled">Mark as cancelled and close participation</label>
+            </div>
+            <div class="fc-pane block">
+              <h2>Registration</h2>
+              <label class="fc-check"><input type="checkbox" name="registrationOpen">Accept registrations during this window</label>
+              <div class="fc-pair">
+                <label>Opens (IST)<input type="datetime-local" name="opens"></label>
+                <label>Closes (IST)<input type="datetime-local" name="closes"></label>
+              </div>
+              <small>Leave blank to open on publication and close at the event start.</small>
+              <label>Capacity in people or teams<input type="number" min="1" max="100000" name="capacity" required></label>
+              <div class="fc-pair">
+                <label>Minimum team size<input type="number" min="1" max="100" name="teamMin" value="1" required></label>
+                <label>Maximum team size<input type="number" min="1" max="100" name="teamMax" value="1" required></label>
+              </div>
+              <small>Use 1 and 1 for individual events. One team registration takes one slot.</small>
+            </div>
+            <div class="fc-pane block">
+              <h2>Submissions</h2>
+              <label class="fc-check"><input type="checkbox" name="submit">Collect participant files or links</label>
+              <div id="submission-options" class="block" hidden>
+                <div class="fc-pair">
+                  <label>Accept from (IST)<input type="datetime-local" name="from"></label>
+                  <label>Deadline (IST)<input type="datetime-local" name="deadline" required></label>
+                </div>
+                <fieldset><legend>Allowed formats</legend><div id="formats" class="fc-row"></div></fieldset>
+                <label>File limit (MiB)<input type="number" min="1" max="10" name="limit" value="4" required></label>
+                <label>Submission instructions<textarea name="guidelines" rows="3" maxlength="4000"></textarea></label>
+                <label class="fc-check"><input type="checkbox" name="replace">Allow replacements until review or deadline</label>
+                <small>Registrants get a private code. You can reissue it from attendance.</small>
+              </div>
+            </div>
+            <div class="fc-pane block">
+              <h2>Results announcement</h2>
+              <label>Announcement<textarea name="announcement" rows="3" maxlength="5000"></textarea></label>
+              <label>Results URL<input type="url" name="resultsLink" pattern="https://.+" placeholder="https://"></label>
+              <div id="results-upload"></div>
+              <label class="fc-check"><input type="checkbox" name="resultsPublished">Release results on the published event</label>
+              <small>This makes the announcement, results file and ranked display names public. Scores and feedback are private to each receipt holder.</small>
+            </div>
+          </div>
+          <div class="fc-pane block" id="step-box" hidden>
+            <h2 id="step-label">Lessons</h2>
+            <div id="steps" class="block"></div>
+            <button type="button" class="btn" id="add-step">+ Add step</button>
+          </div>
+          <div class="fc-row save-bar">
+            <button type="submit" value="publish" id="publish" class="btn main">Publish</button>
+            <button type="submit" value="draft" id="draft" class="btn">Save draft</button>
+            <button type="button" id="preview" class="btn">Preview</button>
+          </div>
+        </form>
+      </div>
+      <div id="roster" hidden>
+        <div class="fc-heading"><h1>Participants</h1><button id="done" class="btn">← Entries</button></div>
+        <h2 id="roster-title"></h2>
+        <div class="fc-heading"><p id="counts"></p><button id="export" class="btn">Export CSV</button></div>
+        <div class="fc-row tools">
+          <input id="find-guest" type="search" placeholder="Name, team or email" aria-label="Search attendees">
+          <select id="decisions" aria-label="Filter submissions"><option>Everyone</option><option>Submitted</option><option>Missing</option><option>Pending</option><option>Shortlisted</option><option>Selected</option><option>Not selected</option><option>Reviewed</option></select>
+          <button class="btn" id="reload-guests">Refresh</button>
+        </div>
+        <div id="guests"></div>
+      </div>
+      <div id="users" hidden>
+        <div class="fc-heading"><h1>Wing accounts</h1><button id="invite" class="btn main">+ New account</button></div>
+        <p>Each editor can manage every entry, registration and submission within their assigned wing.</p>
+        <div id="editors"></div>
+      </div>
+    </div>
+    <dialog id="proof" aria-label="Post preview"><form method="dialog"><button class="btn">Close preview</button></form><div id="sample"></div></dialog>
+    <dialog id="modal" aria-labelledby="modal-title"><h2 id="modal-title"></h2><div id="modal-body"></div>
+      <p role="alert" class="fc-danger"></p><button class="btn" id="dismiss">Close</button>
+    </dialog>
+  </main>
+</body></html>

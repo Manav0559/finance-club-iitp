@@ -50,9 +50,19 @@
     });
   }
   const icon = path => '<svg width="20" height="20" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8">' + path + '</svg>';
+  const themeIcons = icon('<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/>') +
+    icon('<path d="M20.9 13.2A9.25 9.25 0 0 1 10.8 3.1a9 9 0 1 0 10.1 10.1Z"/>');
   document.addEventListener('DOMContentLoaded', () => {
     const header = document.querySelector('.top[data-nav]');
-    if (!header) return;
+    if (!header) {
+      const toggle = document.getElementById('theme-toggle');
+      if (toggle) {
+        toggle.innerHTML = themeIcons;
+        apply(root.dataset.theme);
+        toggle.addEventListener('click', toggleTheme);
+      }
+      return;
+    }
     const home = header.dataset.nav === 'home' ? '' : 'index.html';
     const links = [
       ['About', home + '#about'], ['Wings', home + '#wings'],
@@ -71,8 +81,7 @@
           <a class="mobile-contact" href="${home}#contact">Contact</a>
         </nav>
         <button id="theme-toggle" type="button">
-          ${icon('<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/>')}
-          ${icon('<path d="M20.9 13.2A9.25 9.25 0 0 1 10.8 3.1a9 9 0 1 0 10.1 10.1Z"/>')}
+          ${themeIcons}
         </button>
         <a class="contact-link" href="${home}#contact">Contact ${icon('<path d="M5 19 19 5M6 5h13v13"/>')}</a>
       </div>`;
@@ -115,6 +124,6 @@
       }
     });
     const compact = document.querySelector('footer.compact');
-    if (compact) compact.innerHTML = '<div class="wrap"><span>Finance Club · IIT Patna</span><a href="index.html#contact">Contact</a><a href="admin.html">Admin</a></div>';
+    if (compact) compact.innerHTML = '<div class="wrap"><span>Finance Club · IIT Patna</span><a href="index.html#contact">Contact</a></div>';
   });
 })();

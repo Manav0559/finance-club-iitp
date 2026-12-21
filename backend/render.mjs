@@ -1,5 +1,5 @@
 import {createServer} from 'node:http';
-import {readFile} from 'node:fs/promises';
+import {migrate} from './migrate.mjs';
 import pg from 'pg';
 import {createApp} from './api.mjs';
 
@@ -10,9 +10,9 @@ const db = new pg.Pool({connectionString:DATABASE_URL, max:4, connectionTimeoutM
 db.on('error', () => console.error('Database connection interrupted'));
 const handle = createApp(db, process.env, {readOnly: !ADMIN_EMAIL && !ADMIN_PASSWORD_HASH});
 
-// This initial migration is idempotent. Complete it before accepting traffic.
+// Bring the existing private schema up to date before accepting traffic.
 try {
-  await db.query(await readFile(new URL('../migrations/20261219093000_club.sql',import.meta.url),'utf8'));
+  await migrate(db);
 } catch (error) {
   console.error('Database setup failed', error.code);
   process.exit(1);
@@ -30,7 +30,7 @@ const server = createServer(async (req,res) => {
     const request = new Request(ALLOWED_ORIGIN + req.url, options);
     // Do not trust client-controlled forwarding headers across two proxies.
     const response = await handle(request);
-    res.writeHead(response.status,Object.fromEntries(response.headers)).end(await response.text());
+    res.writeHead(response.status,Object.fromEntries(response.headers)).end(Buffer.from(await response.arrayBuffer()));
   } catch {
     res.writeHead(503,{'Content-Type':'application/json'}).end('{"error":"Club service unavailable."}');
   }
