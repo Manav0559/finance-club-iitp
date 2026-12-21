@@ -1,6 +1,7 @@
 import { chromium } from 'playwright-core'
 import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
+import { mkdir } from 'node:fs/promises'
 import assert from 'node:assert/strict'
 import { headers } from './headers.mjs'
 import { createTestApp } from '../backend/test-helper.mjs'
@@ -144,6 +145,33 @@ async function themeReveal(width) {
   console.log('Passed circular theme reveal, keyboard, interruption and fallback at ' + width)
 }
 
+async function sponsors(page, width, theme) {
+  const cards = page.locator('.sponsor-card')
+  assert.equal(await cards.count(), 4)
+  assert.equal(await page.getAttribute('#navigation [aria-current=page]', 'href'), 'sponsors.html')
+  assert.match(await page.innerText('.sponsor-intro'), /fictional/)
+  if (process.env.SPONSOR_SCREENSHOTS) {
+    await mkdir('.test-output', { recursive: true })
+    await page.locator('#partner img').evaluate(img => { img.loading = 'eager'; return img.decode() })
+    await page.screenshot({ path: '.test-output/sponsors-' + theme + '-' + width + '.png', fullPage: true })
+  }
+  for (const card of await cards.all()) {
+    const trigger = card.getByRole('button')
+    await trigger.press('Enter')
+    const dialog = page.getByRole('dialog')
+    await dialog.waitFor()
+    assert.equal(await dialog.locator('h2').innerText(), await card.locator('h2').innerText())
+    assert.equal(await dialog.locator('h3').innerText(), await card.locator('.sponsor-activity').innerText())
+    await check(page, 'Sponsor dialog ' + width + ' ' + theme)
+    await page.keyboard.press('Escape')
+    assert.equal(await dialog.count(), 0)
+    assert.ok(await trigger.evaluate(btn => btn === document.activeElement))
+  }
+  await page.click('a[href="#partner"]')
+  assert.ok(page.url().endsWith('#partner'))
+  assert.match(await page.getAttribute('.sponsor-mail', 'href'), /^mailto:financeclub\.iitp@gmail\.com\?/)
+}
+
 async function roadmap(page) {
   await page.waitForSelector('#investing-1')
   if (await page.isVisible('.menu')) await page.click('.menu')
@@ -208,7 +236,7 @@ try {
     await themeReveal(width)
     const page = await open(width)
     for (const theme of ['dark', 'light']) {
-      for (const path of ['/', '/roadmap.html#investing-1', '/club.html', '/admin.html']) {
+      for (const path of ['/', '/roadmap.html#investing-1', '/club.html', '/admin.html', '/sponsors.html']) {
         await page.goto(origin + path)
         if (path === '/' && theme === 'light') await page.click('#theme-toggle')
         assert.equal(await page.getAttribute('html', 'data-theme'), theme)
@@ -217,6 +245,7 @@ try {
         await check(page, width + ' ' + theme + ' ' + path)
         if (path === '/') await navigation(page, width)
         if (path.startsWith('/roadmap')) await roadmap(page)
+        if (path === '/sponsors.html') await sponsors(page, width, theme)
       }
     }
     await page.close()

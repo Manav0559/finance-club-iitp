@@ -314,6 +314,9 @@ footer.compact {border-top:1px solid var(--line)!important;padding:26px 0;color:
 .compact span {margin-right:auto}
 .compact a {color:inherit}
 .compact a:hover {color:var(--green)}
+@media(min-width:931px) and (max-width:1070px) {
+  .top nav {gap:14px;font-size:.9rem}
+}
 @media(max-width:930px) {
   .top {min-height:67px}
   .top .in {gap:10px;min-height:66px}

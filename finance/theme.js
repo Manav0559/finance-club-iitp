@@ -57,7 +57,7 @@
     const links = [
       ['About', home + '#about'], ['Wings', home + '#wings'],
       ['Events', 'club.html?type=event'], ['Publications', 'club.html'],
-      ['Roadmap', 'roadmap.html']
+      ['Roadmap', 'roadmap.html'], ['Sponsors', 'sponsors.html']
     ];
     header.innerHTML = `
       <div class="in">
