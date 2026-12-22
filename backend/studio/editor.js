@@ -20,9 +20,8 @@ export function initEditor({me,button,show,request,refresh,busy}){
   }
   for(const [key,name] of Object.entries(kinds))fields.type.add(new Option(name,key));
   for(const [key,name] of Object.entries(wings)){
-    if(!me.wing||key===me.wing)fields.wing.add(new Option(name,key));
+    if(me.role==='master'||me.grants[key]==='edit')fields.wing.add(new Option(name,key));
   }
-  fields.wing.disabled=!!me.wing;
   for(const fmt of formats){
     const label=el('label',null,'fc-check'),box=el('input');
     box.type='checkbox';box.value=fmt;box.defaultChecked=fmt==='pdf';
@@ -75,14 +74,15 @@ export function initEditor({me,button,show,request,refresh,busy}){
     if(name){
       const remove=el('label',null,'fc-check'),box=el('input');
       box.id=slot+'-remove';box.type='checkbox';
-      remove.append(box,'Remove '+name.replace(/^entry-/,''));area.append(remove);
+      remove.append(box,'Move '+name.replace(/^entry-/,'')+' to trash for 14 days');area.append(remove);
     }
   }
   function open(p={},duplicate=false){
     form.reset();
     editing=duplicate?null:(p.id?p:null);
     const s=p.settings||{};
-    const values={...p,...s,wing:me.wing||p.wing||'club'};
+    fields.wing.disabled=me.role!=='master'&&(!!editing||fields.wing.options.length===1);
+    const values={...p,...s,wing:p.wing||fields.wing.options[0]?.value};
     for(const key of [...inputs,...eventOptions,...learning]){
       const value=values[key];
       if(value==null)continue;
@@ -100,7 +100,7 @@ export function initEditor({me,button,show,request,refresh,busy}){
     $('#steps').replaceChildren();
     for(const row of s.steps||[])step(row);
     for(const slot of ['resource','results'])fileField(slot,editing?.files?.[slot]);
-    $('#editor-title').textContent=editing?'Edit entry':duplicate?'Duplicate entry':'New entry';
+    $('#editor-title').textContent=editing?.hidden?'Edit hidden entry':editing?'Edit entry':duplicate?'Duplicate entry':'New entry';
     $('#publish').textContent=editing?.published?'Save changes':'Publish';
     $('#draft').textContent=editing?.published?'Move to drafts':'Save draft';
     update();dirty=false;show('editor');
@@ -162,7 +162,7 @@ export function initEditor({me,button,show,request,refresh,busy}){
           }
         }
         dirty=false;
-        await refresh(publish?'Published.':'Draft saved.',editing);
+        await refresh(editing.hidden?'Saved. This entry is still hidden.':publish?'Published.':'Draft saved.',editing);
       }finally{$('#panes').inert=false;$('#rail').inert=false;$('#logout').disabled=false;}
     });
   };

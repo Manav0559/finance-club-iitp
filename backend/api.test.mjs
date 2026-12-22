@@ -25,7 +25,7 @@ async function send(path, status, {token, data, method = data ? 'POST' : 'GET',
   return json;
 }
 async function login(ip) {
-  return send('login',200,{data:{email:app.email,password:app.password},ip});
+  return send('login',200,{data:{username:app.username,password:app.password},ip});
 }
 
 test('admin configuration, expiry and rotation invalidate access', async () => {
@@ -35,7 +35,7 @@ test('admin configuration, expiry and rotation invalidate access', async () => {
   assert.ok(Date.parse(expiresAt) > Date.now());
   const {rows} = await app.db.query('SELECT * FROM club.sessions');
   assert.ok(rows.length && !JSON.stringify(rows).includes(token));
-  const handle = createApp(app.db, {ADMIN_EMAIL:app.email, ALLOWED_ORIGIN:origin,
+  const handle = createApp(app.db, {ALLOWED_ORIGIN:origin,
     ADMIN_PASSWORD_HASH:await hashPassword(app.password)});
   await send('admin/posts',401,{token,handle});
   await send('admin/posts',200,{token});
@@ -45,9 +45,9 @@ test('admin configuration, expiry and rotation invalidate access', async () => {
 
 test('limits persist across handler instances, expire, and are scoped to an address', async () => {
   const ip = 'limit-test';
-  const data = {email:'person@example.org',password:'wrong'};
+  const data = {username:'someone',password:'wrong'};
   for (let i=0; i<6; i++) await send('login',401,{data,ip});
-  const handle = createApp(app.db, {ADMIN_EMAIL:app.email, ALLOWED_ORIGIN:origin,
+  const handle = createApp(app.db, {ALLOWED_ORIGIN:origin,
     ADMIN_PASSWORD_HASH:await hashPassword(app.password)});
   await send('login',429,{data,ip,handle});
   await send('login',401,{data,ip:'another'});
@@ -65,7 +65,7 @@ test('rejects foreign browser origins, oversized payloads and invalid JSON', asy
 
 test('registration allowance can be adjusted independently of login attempts', async () => {
   const ip = 'shared-campus';
-  const env = {ADMIN_EMAIL:app.email, ALLOWED_ORIGIN:origin, ADMIN_PASSWORD_HASH:await hashPassword(app.password)};
+  const env = {ALLOWED_ORIGIN:origin, ADMIN_PASSWORD_HASH:await hashPassword(app.password)};
   assert.throws(()=>createApp(app.db,{...env,REGISTER_LIMIT:'0'}));
   const handle = createApp(app.db,{...env,REGISTER_LIMIT:'2'});
   const path = 'posts/01234567-89ab-cdef-0123-456789abcdef/register';
@@ -107,6 +107,9 @@ test('no late registration, cross-event check-ins, or orphaned registrations', a
   await send(roster(past)+'/'+guest.id,404,{token,method:'PATCH',data:{checkedIn:true}});
   assert.equal((await send(roster(live),200,{token})).registrations[0].checkedIn,false);
   await send('admin/posts/'+live,200,{token,method:'DELETE'});
+  assert.equal((await app.db.query('SELECT id FROM club.registrations')).rows.length,1);
+  await send(roster(live),404,{token});
+  await send('admin/trash/entries/'+live,200,{token,method:'DELETE'});
   assert.deepEqual((await app.db.query('SELECT id FROM club.registrations')).rows,[]);
 });
 

@@ -29,7 +29,33 @@ export async function throttle(pool,bucket,max) {
   if(hits>max) fail(429,'Too many attempts. Try again in 15 minutes.');
 }
 
-export const fields = 'p.id,p.type,p.title,p.summary,p.body,p.author,p.link,p.published,p.wing,p.settings,'+
+export async function log(db,actor,action,subject) {
+  await db.query('INSERT INTO club.activity(actor,action,subject) VALUES ($1,$2,$3)',[actor.username,action,subject]);
+}
+
+export const isMaster=actor=>actor?.role==='master';
+export function masterOnly(actor){
+  if(!isMaster(actor))fail(403,'Master access required.');
+}
+
+export function editable(actor,wing){
+  return isMaster(actor)||actor.grants[wing]==='edit';
+}
+
+export function scope(actor){
+  if(!actor)return {sql:'AND p.published AND NOT p.hidden',args:[]};
+  if(isMaster(actor))return {sql:'',args:[]};
+  return {sql:'AND p.wing=ANY($1::text[])',args:[Object.keys(actor.grants)]};
+}
+
+// Recheck the session in the transaction, including after a slow file upload.
+export async function requireEdit(db,actor,wing) {
+  if(!editable(actor,wing))fail(403,'Editing is not allowed for this wing.');
+  const {rows}=await db.query('SELECT fingerprint FROM club.sessions WHERE fingerprint=$1 AND expires_at>now() FOR SHARE',[actor.fingerprint]);
+  if(!rows.length)fail(401,'Access changed. Sign in again.');
+}
+
+export const fields = 'p.id,p.type,p.title,p.summary,p.body,p.author,p.link,p.published,p.hidden,p.wing,p.settings,'+
   'p.starts_at AS "startsAt",p.venue,p.capacity,p.registration_open AS "registrationOpen",'+
   'p.created_at AS "createdAt",p.updated_at AS "updatedAt",'+
   '(SELECT count(*)::int FROM club.registrations WHERE post_id=p.id) AS "registrationCount",'+
@@ -39,10 +65,11 @@ export const selection='SELECT '+fields+' FROM club.posts p ';
 // Keep the same policy for individual reads, mutations, rosters and uploads.
 // Mutations hold a lock until the complete operation commits.
 export async function postFor(db,id,actor,lock=false) {
-  const access = actor ? 'AND ($2::text IS NULL OR p.wing=$2)' : 'AND p.published';
-  const post=await single(db,selection+'WHERE p.id=$1 '+access+(lock?' FOR UPDATE OF p':''),
-    actor?[uid(id),actor.wing]:[uid(id)]);
+  const {sql,args}=scope(actor);
+  const post=await single(db,selection+'WHERE p.removed_at IS NULL '+sql+' AND p.id=$'+(args.length+1)+
+    (lock?' FOR UPDATE OF p':''),[...args,uid(id)]);
   if(lock) {
+    if(actor)await requireEdit(db,actor,post.wing);
     // A previous registration may have committed while we waited for the lock.
     post.registrationCount=(await single(db,'SELECT count(*)::int AS n FROM club.registrations WHERE post_id=$1',[id])).n;
   }

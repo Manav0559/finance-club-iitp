@@ -12,19 +12,15 @@ export async function hashPassword(password, salt = randomBytes(16).toString('he
   return 'scrypt-v1:' + salt + ':' + hash.toString('hex');
 }
 
-export function authConfig(env) {
-  const email = env.ADMIN_EMAIL?.trim().toLowerCase();
-  const hash = env.ADMIN_PASSWORD_HASH;
-  if (!email || !/^scrypt-v1:[a-f0-9]{32}:[a-f0-9]{64}$/.test(hash))
-    throw Error('Set ADMIN_EMAIL and ADMIN_PASSWORD_HASH on the server.');
+export function authConfig(username,hash) {
+  if (!username || !/^scrypt-v1:[a-f0-9]{32}:[a-f0-9]{64}$/.test(hash))
+    throw Error('Set MASTER_KEY_HASH on the server.');
   return {
-    async verify(input) {
-      const {password} = input;
+    async verify(name,password) {
       if (typeof password !== 'string' || password.length < 16 || password.length > 256) return false;
       const attempt = await hashPassword(password, hash.split(':')[1]);
-      return timingSafeEqual(Buffer.from(attempt), Buffer.from(hash))
-        && typeof input.email === 'string' && input.email.trim().toLowerCase() === email;
+      return timingSafeEqual(Buffer.from(attempt), Buffer.from(hash)) && name===username;
     },
-    fingerprint: token => digest(email + ':' + hash + ':' + token)
+    fingerprint: token => digest(username + ':' + hash + ':' + token)
   };
 }

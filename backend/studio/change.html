@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en"><head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <title>Set password • Finance Club IIT Patna</title>
+  <link rel="icon" href="/assets/logo.svg">
+  <script src="/theme.js"></script>
+  <link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/club-ui.css">
+  <script type="module" src="/api/studio/access.js"></script>
+</head>
+<body class="fc-page">
+  <main class="wrap fc-main">
+    <div id="gate" class="fc-pane">
+      <div class="fc-heading" style="margin:0 0 16px"><div class="fc-label">Finance Club · IIT Patna</div>
+        <button id="theme-toggle" type="button" class="btn" aria-label="Switch theme"></button></div>
+      <h1>Set your password</h1>
+      <p>Choose a personal password to finish signing in. Your temporary key will stop working.</p>
+      <form id="change" method="post">
+        <label>New password<input type="password" name="password" required minlength="16" maxlength="256" autocomplete="new-password"></label>
+        <small>Use 16 to 256 characters.</small>
+        <label>Repeat password<input type="password" name="repeat" required minlength="16" maxlength="256" autocomplete="new-password"></label>
+        <button class="btn main">Save and continue</button>
+      </form>
+      <button class="btn" id="exit">Sign out</button>
+      <p role="alert" id="notice"></p>
+      <a href="/">← Return to website</a>
+    </div>
+  </main>
+</body></html>

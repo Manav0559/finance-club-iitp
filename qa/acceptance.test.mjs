@@ -26,7 +26,7 @@ async function setup(t) {
     return data
   }
 
-  const session = await request('POST', '/login', { email: app.email, password: app.password })
+  const session = await request('POST', '/login', { username: app.username, password: app.password })
   assert.ok(session.token)
   return {
     visitor: (method, path, body, status) => request(method, path, body, undefined, status),

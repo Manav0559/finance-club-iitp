@@ -13,16 +13,18 @@ const directory = new URL('./.data/', import.meta.url);
 const login = new URL('login.json', directory);
 
 async function localLogin() {
-  const { DEV_EMAIL, DEV_PASSWORD } = process.env;
-  if (DEV_PASSWORD || DEV_EMAIL) {
-    if (!DEV_EMAIL || !DEV_PASSWORD) throw Error('Supply both DEV_EMAIL and DEV_PASSWORD.');
-    return {email:DEV_EMAIL, password:DEV_PASSWORD};
-  }
+  if (process.env.DEV_PASSWORD) return {username:'master',password:process.env.DEV_PASSWORD};
   try {
-    return JSON.parse(await readFile(login, 'utf8'));
+    const account=JSON.parse(await readFile(login,'utf8'));
+    if(account.username!=='master'){
+      const updated={username:'master',password:account.password};
+      await writeFile(login,JSON.stringify(updated,null,2),{mode:0o600});
+      return updated;
+    }
+    return account;
   } catch (err) {
     if (err.code !== 'ENOENT') throw err;
-    const account = {email:'editor@example.org',password:randomBytes(24).toString('base64url')};
+    const account = {username:'master',password:randomBytes(24).toString('base64url')};
     await writeFile(login, JSON.stringify(account,null,2), {mode:0o600,flag:'wx'});
     return account;
   }

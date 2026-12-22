@@ -10,7 +10,7 @@ import {hashPassword} from '../backend/auth.mjs';
 import {exerciseRender} from './render-flow.mjs';
 import {exercise} from './browser-flow.mjs';
 
-const email='admin@example.org', password=randomBytes(26).toString('hex');
+const username='master', password=randomBytes(26).toString('hex');
 const dbPass=randomBytes(22).toString('hex');
 const docker=(...args)=>execFileSync('docker',args,{
   encoding:'utf8',windowsHide:true,env:{...process.env,POSTGRES_PASSWORD:dbPass}
@@ -31,17 +31,28 @@ try {
   for(const sql of (await readdir('migrations')).filter(s=>s.endsWith('.sql')).sort()) {
     await db.query(await readFile('migrations/'+sql,'utf8'));
     console.log('✓ Applied '+sql+' on PostgreSQL 17');
+    if(sql==='20261219150000_wings.sql'){
+      const oldUser=await db.query("INSERT INTO club.editors(email,password_hash,wing) VALUES('old@example.org',$1,'marketing') RETURNING id",
+        [await hashPassword(randomBytes(21).toString('hex'))]);
+      await db.query("INSERT INTO club.sessions(fingerprint,expires_at,editor_id) VALUES('oldSession',now()+interval '1 hour',$1)",[oldUser.rows[0].id]);
+    }
     if(sql==='20261219093000_club.sql'){
       previous=(await db.query("INSERT INTO club.posts(type,title,summary,body,author,starts_at,venue,capacity) "+
         "VALUES ('event','Existing','Text','Text','Club',now(),'Hall',2) RETURNING id")).rows[0].id;
       await db.query("INSERT INTO club.registrations(post_id,name,email) VALUES ($1,'Test','legacy@example.org')",[previous]);
     }
   }
+  const migrated=(await db.query('SELECT e.username,e.must_change,r.grants FROM club.editors e JOIN club.roles r ON e.role_id=r.id')).rows[0];
+  assert.match(migrated.username,/^member_/);
+  assert.equal(migrated.must_change,true);
+  assert.deepEqual(migrated.grants,{marketing:'edit'});
+  assert.equal((await db.query("SELECT 1 FROM club.sessions WHERE fingerprint='oldSession'")).rows.length,0);
+  console.log('✓ Legacy editor kept wing access under a new username, prior session revoked');
   const retained=await db.query('SELECT wing,settings,email FROM club.posts p JOIN club.registrations r ON p.id=r.post_id WHERE p.id=$1',[previous]);
   assert.deepEqual(retained.rows,[{wing:'club',settings:{},email:'legacy@example.org'}]);
   await db.query('DELETE FROM club.posts WHERE id=$1',[previous]);
   console.log('✓ Legacy event and attendee retained under master control');
-  await exerciseRender({connectionString,email,password});
+  await exerciseRender({connectionString,username,password});
   const socket=createServer().listen(0,'127.0.0.1');
   await once(socket,'listening');
   const port=String(socket.address().port);
@@ -49,7 +60,7 @@ try {
   await new Promise(resolve=>socket.close(resolve));
   server=spawn(process.execPath,['node_modules/next/dist/bin/next','start','--hostname','127.0.0.1','-p',port],{
     windowsHide:true,stdio:'inherit',env:{...process.env,NODE_ENV:'production',DATABASE_URL:connectionString,
-      ADMIN_EMAIL:email,ADMIN_PASSWORD_HASH:await hashPassword(password),ALLOWED_ORIGIN:origin,
+      MASTER_KEY_HASH:await hashPassword(password),ALLOWED_ORIGIN:origin,
       AMPLIFY_BACKEND_BRANCH_ARN:'',NEXT_TELEMETRY_DISABLED:'1'}
   });
   for(let i=0;i<60;i++){
@@ -61,12 +72,12 @@ try {
       break;
     } catch(err){if(i===59)throw err;await delay(250);}
   }
-  await exercise({origin,email,password});
+  await exercise({origin,username,password});
   const send=async(path,data,token)=>fetch(origin+'/api/'+path,{
     method:'POST',headers:{Origin:origin,'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},
     body:JSON.stringify(data)
   });
-  const {token}=await (await send('login',{email,password})).json();
+  const {token}=await (await send('login',{username,password})).json();
   const created=await send('admin/posts',{
     type:'event',title:'Capacity test',summary:'One seat available',author:'Club admin',body:'Local test data.',
     published:true,registrationOpen:true,startsAt:'2035-03-10T13:00:00Z',capacity:1,venue:'Auditorium'

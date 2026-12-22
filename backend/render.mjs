@@ -1,14 +1,15 @@
 import {createServer} from 'node:http';
+import {expire} from './recovery.mjs';
 import {migrate} from './migrate.mjs';
 import pg from 'pg';
 import {createApp} from './api.mjs';
 
-const {PORT=10000, DATABASE_URL, ALLOWED_ORIGIN, ADMIN_EMAIL, ADMIN_PASSWORD_HASH} = process.env;
+const {PORT=10000, DATABASE_URL, ALLOWED_ORIGIN, MASTER_KEY_HASH, ADMIN_PASSWORD_HASH} = process.env;
 if (!DATABASE_URL || !ALLOWED_ORIGIN || (process.env.RENDER && !ALLOWED_ORIGIN.startsWith('https://')))
   throw Error('Set DATABASE_URL and the HTTPS ALLOWED_ORIGIN.');
 const db = new pg.Pool({connectionString:DATABASE_URL, max:4, connectionTimeoutMillis:8000});
 db.on('error', () => console.error('Database connection interrupted'));
-const handle = createApp(db, process.env, {readOnly: !ADMIN_EMAIL && !ADMIN_PASSWORD_HASH});
+const handle = createApp(db, process.env, {readOnly: !MASTER_KEY_HASH && !ADMIN_PASSWORD_HASH});
 
 // Bring the existing private schema up to date before accepting traffic.
 try {
@@ -17,6 +18,8 @@ try {
   console.error('Database setup failed', error.code);
   process.exit(1);
 }
+if(MASTER_KEY_HASH||ADMIN_PASSWORD_HASH)
+  setInterval(()=>expire(db).catch(()=>console.error('Trash cleanup failed')),3600000).unref();
 const server = createServer(async (req,res) => {
   res.setHeader('Cache-Control','no-store');
   try {

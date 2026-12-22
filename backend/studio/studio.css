@@ -64,3 +64,28 @@
   .fc-main .tools input[type=search]{flex-basis:100%}
   .save-bar {bottom:4px;padding:10px}
 }
+#users h2,#trash h2 {margin-block:30px 14px}
+#roles small,#editors small,#removed small,#versions small,#timeline small {margin-top:6px}
+#roles,#editors,#removed,#versions,#timeline {margin-top:16px}
+#roles .fc-item>div:first-child,#versions .fc-item>div:first-child {flex-basis:320px}
+#my-wings {margin-top:12px;line-height:1.6}
+#password {margin-top:14px}
+#permissions {gap:10px}
+#permissions label {grid-template-columns:1.25fr 1fr;align-items:center}
+#modal-body .fc-story {margin:0}
+#modal-body .fc-story h1 {font-size:2rem}
+#modal-body .fc-story p {font-size:1rem}
+#modal-body code {font-size:1.1rem}
+#modal-body .btn {margin-bottom:4px}
+#entries .fc-item {align-items:flex-start}
+#entries .fc-row {gap:8px}
+#entries .fc-item>div:first-child {flex-basis:100%}
+#entries .fc-row button {padding:8px 14px}
+#entries .fc-danger:last-child:not(:first-child) {border-style:dashed}
+@media(max-width:600px){
+  #identity {font-size:.85rem;align-items:center}
+  #my-wings {margin-top:0}
+  #password {margin:0}
+  #modal {padding:18px}
+  #permissions label {grid-template-columns:1fr}
+}

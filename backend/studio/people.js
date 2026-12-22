@@ -1,4 +1,4 @@
-import {$,el,wings,external,date} from '/api.js';
+import {$,el,external,date} from '/api.js';
 
 export function initPeople({show,button,request,busy,notify,refresh}){
   const modal=$('#modal'),content=$('#modal-body');
@@ -10,7 +10,7 @@ export function initPeople({show,button,request,busy,notify,refresh}){
     $('#modal-title').textContent=title;
     $('#modal [role=alert]').textContent='';
     content.replaceChildren(body);
-    modal.showModal();
+    if(!modal.open)modal.showModal();
   }
   function dialogForm(title,html,action){
     const form=el('form');
@@ -27,38 +27,6 @@ export function initPeople({show,button,request,busy,notify,refresh}){
     open(title,form);
     return form;
   }
-  async function accounts(){
-    const {editors}=await request('editors');
-    show('users');
-    const list=$('#editors');
-    list.replaceChildren();
-    for(const user of editors){
-      const row=el('div',null,'fc-item'),person=el('div');
-      person.append(el('div',wings[user.wing]+' · '+(user.enabled?'Active':'Disabled'),'fc-label'),el('strong',user.email));
-      row.append(person,button('Edit access',()=>accountForm(user)),button('Remove',async()=>{
-        if(!confirm('Remove '+user.email+' and end their sessions? Entries will be kept.'))return;
-        await request('editors/'+user.id,'DELETE');await accounts();
-      },'fc-danger'));
-      list.append(row);
-    }
-    if(!editors.length)list.append(el('p','No wing accounts yet. Create an account to give a coordinator access.','fc-pane'));
-  }
-  function accountForm(user){
-    const form=dialogForm(user?'Edit access':'New wing account',
-      '<label>Email<input name="email" type="email" autocomplete="off" maxlength="254" required></label>'+
-      '<label>Wing<select name="wing"></select></label>'+
-      '<label>Password<input type="password" name="password" minlength="16" maxlength="256" autocomplete="new-password"></label>'+
-      '<small>Use at least 16 characters. Share the password privately. When editing, leave blank to keep it. Saving changes ends this editor’s sessions.</small>'+
-      '<label class="fc-check"><input type="checkbox" name="enabled">Account enabled</label>',async data=>{
-        await request('editors'+(user?'/'+user.id:''),user?'PUT':'POST',{...data,enabled:data.enabled==='on'});
-        await accounts();
-      });
-    for(const [id,label] of Object.entries(wings))if(id!=='club')form.elements.wing.add(new Option(label,id));
-    form.elements.enabled.checked=user?.enabled??true;
-    form.elements.password.required=!user;
-    if(user){form.elements.email.value=user.email;form.elements.wing.value=user.wing;}
-  }
-  $('#invite').onclick=()=>accountForm();
   const base=()=> 'posts/'+current.id+'/registrations';
   async function roster(event,reset=true){
     const result=await request('posts/'+event.id+'/registrations');
@@ -132,5 +100,5 @@ export function initPeople({show,button,request,busy,notify,refresh}){
     a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
     notify('Attendance exported. Keep the file private.');
   };
-  return {accounts,roster};
+  return {dialogForm,open,roster};
 }

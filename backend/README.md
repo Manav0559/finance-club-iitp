@@ -1,6 +1,6 @@
 # Club API and PostgreSQL
 
-The public site reads published entries. [Club studio](../README.md#run-the-club-through-studio) is served behind session checks from `backend/studio/`. The public static directory contains no staff dashboard. The master manages the club and wing accounts. Editors work in a single wing. Public entry points never accept an editor identity from the request body.
+The public site reads published entries. [Club studio](../README.md#run-the-club-through-studio) is served behind session checks from `backend/studio/`. The public static directory contains no staff dashboard. The master manages the club and wing accounts. Each user has one optional role with separate view and edit permissions for each wing. The master account is reserved. Public entry points never accept an editor identity from the request body.
 
 ## Local preview
 
@@ -14,13 +14,13 @@ pnpm dev
 Visit [the site](http://127.0.0.1:8787/) and [the studio](http://127.0.0.1:8787/api/studio). At the first start the server writes random **local-only** login details to `backend/.data/login.json`. The PGlite database lives under `backend/.data/pg`. Both files stay outside the static site and are ignored by Git. Do not share the data directory. Use fictional registration data during development, especially in a synced workspace.
 
 - `PORT` changes the local preview port.
-- `DEV_EMAIL` and `DEV_PASSWORD` together override the local editor account.
+- `DEV_PASSWORD` overrides the local key for the `master` username.
 - `DEV_DB_PATH` sets a separate PGlite path. Use `:memory:` for a temporary database. Run only one server per disk database.
-- `REGISTER_LIMIT` sets the maximum registration attempts per client IP per 15 minutes. The default is 120 for shared campus networks. Each 15-minute interval allows six login attempts per email and address, 60 total logins, 360 submissions and 600 result lookups per address. Render currently shares one address bucket across visitors. Successful requests also count.
+- `REGISTER_LIMIT` sets the maximum registration attempts per client IP per 15 minutes. The default is 120 for shared campus networks. Each 15-minute interval allows six login attempts per username and address, 60 total logins, 360 submissions and 600 result lookups per address. Render currently shares one address bucket across visitors. Successful requests also count.
 
 ## Server configuration
 
-Render runs `node backend/render.mjs` with `DATABASE_URL` supplied by its internal PostgreSQL service. `/healthz` checks database availability. Leaving both master credentials unset runs the Render preview in read-only mode. Configure the exact frontend origin and both credentials to enable Studio and participation. Keep the frontend and API version together. Browser calls use same-origin `/api/*` paths via the Vercel rewrite.
+Render runs `node backend/render.mjs` with `DATABASE_URL` supplied by its internal PostgreSQL service. `/healthz` checks database availability. Leaving the master key hash unset runs the Render preview in read-only mode. Configure the exact frontend origin and a key hash to enable Studio and participation. Keep the frontend and API version together. Browser calls use same-origin `/api/*` paths via the Vercel rewrite.
 
 The Next.js route calls `createApp(pool, env)` from `api.mjs`. The function returns a Fetch handler that takes a Request and an IP address supplied by the server. Requests with no trusted address use a shared throttle bucket. Verify how the hosting proxy forwards client addresses before opening registration.
 
@@ -28,15 +28,22 @@ Set these server-side variables separately for each deployed environment.
 
 | Name | Value |
 | --- | --- |
-| `ADMIN_EMAIL` | Master sign-in email |
-| `ADMIN_PASSWORD_HASH` | Run `pnpm hash-password` interactively. Enter a unique 16–256 character password. Store only the resulting `scrypt-v1:…` string as the hash. |
+| `MASTER_KEY_HASH` | Run `pnpm hash-password` interactively. Enter a unique 16–256 character password. Store only the resulting `scrypt-v1:…` string as the hash. |
 | `ALLOWED_ORIGIN` | One HTTPS origin, including the scheme. The Next.js route can also use `AMPLIFY_APP_URL`. |
 | `REGISTER_LIMIT` | Optional positive integer override for the registration limit |
 | `UPLOAD_BUDGET_MIB` | Optional total budget for stored file payloads in MiB, default 256. Leave space for other tables and database overhead. |
 
-Keep credentials in server secrets. Never use the local preview password on a deployed branch. The studio uses a four-hour HttpOnly, SameSite=Strict cookie scoped to `/api` with Secure on HTTPS. The API also supports explicit bearer tokens for client compatibility. Cookie mutations require the configured origin. PostgreSQL stores session fingerprints. Signing out deletes the session. Rotating the master email or hash invalidates all sessions. Wing passwords are hashed with scrypt. Editing or disabling a wing account invalidates its sessions. Deleting an account cascades to sessions and preserves wing content.
+Keep credentials in server secrets. Never use the local preview password on a deployed branch. The studio uses a four-hour HttpOnly, SameSite=Strict cookie scoped to `/api` with Secure on HTTPS. The API also supports explicit bearer tokens for client compatibility. Cookie mutations require the configured origin. PostgreSQL stores session fingerprints. Signing out deletes the session. Rotating the master hash invalidates all sessions. Wing passwords are hashed with scrypt. Editing or disabling a wing account invalidates its sessions. Deleting an account cascades to sessions and preserves wing content.
 
 The [initial migration](../migrations/20261219093000_club.sql) creates the private `club` schema. The [wing migration](../migrations/20261219150000_wings.sql) adds the accounts, categories and submission tables. Existing entries remain club-wide, and historical event durations default to one hour until edited. Render and PGlite apply the ordered, repeatable SQL files during startup. Keep applied migrations intact and add timestamped SQL files for changes. For Amplify use the [PostgreSQL connector](https://docs.aws.amazon.com/amplify/latest/userguide/backend-database-connect.html) and [migration workflow](https://docs.aws.amazon.com/amplify/latest/userguide/backend-data.html).
+
+The [role and recovery migration](../migrations/20261221190000_roles_recovery.sql) assigns each previous editor a unique username, preserves their wing in a named role and expires their old sessions. The master can see the previous email under **People & roles**, choose a shorter username and issue a new key. Existing password hashes are retained until changed. For master sign-in use `master`. A configured `MASTER_KEY_HASH` takes precedence over the legacy `ADMIN_PASSWORD_HASH`. Remove the legacy secret after rotation. Staff login no longer uses email. Event registration still uses it.
+
+The server generates temporary keys on account creation and reset. The database retains only their hash. Expired keys and disabled accounts cannot sign in. Until setup is complete, only session details, password setup and sign-out are available to the member through the staff API. Editing permissions, removing a role, resetting a key or disabling an account invalidates affected sessions. The master activity feed records names, actions and subjects, without passwords, private registration codes or file bodies.
+
+## Recovery and storage
+
+Hidden and deleted entries are excluded by server queries, including direct file and participation endpoints. Soft deletion keeps the parent and its related records together. Replaced files, previous text and earlier submissions are held in `club.history`. Restoring a version preserves the version being replaced. File and submission history counts toward the upload budget. Database time controls the 336-hour window. Recovery ends at the cutoff. The service removes expired items on requests at most once per minute per handler and hourly on a running Render server. If the service sleeps, cleanup resumes when it wakes. A master-only permanent deletion erases the entry and all attached history immediately from the active database. Backups follow the host's retention settings.
 
 For standalone Next.js testing only, the server can use `DATABASE_URL` with a pre-migrated database. The automated Docker test supplies this connection for its disposable local instance.
 
@@ -52,7 +59,7 @@ PGlite serializes transactions. The separate PostgreSQL test exercises row locki
 
 ## Event data
 
-Registration stores the lead’s name, normalized email, creation time, attendance flag, optional team name and size and a fingerprint of the private code. A unique event/email index prevents repeat registration with the same address. The site does not verify email ownership or send mail. Set a club retention policy before collecting real attendee details. Unpublishing an event keeps the roster private and blocks new signups. Deleting the event permanently removes its roster, submitted work, decisions and attachments.
+Registration stores the lead’s name, normalized email, creation time, attendance flag, optional team name and size and a fingerprint of the private code. A unique event/email index prevents repeat registration with the same address. The site does not verify email ownership or send mail. Set a club retention policy before collecting real attendee details. Unpublishing an event keeps the roster private and blocks new signups. Trashing the event retains these records for 14 days unless the master permanently deletes it earlier.
 
 ## Files and results
 

@@ -3,7 +3,7 @@ import { stdin } from 'node:process';
 
 // Keep plaintext out of shell history and the process arguments.
 if (stdin.isTTY) {
-  process.stderr.write('Admin password (16–256 characters, input hidden): ');
+  process.stderr.write('Master key (16–256 characters, input hidden): ');
   stdin.setRawMode(true);
 }
 stdin.setEncoding('utf8');

@@ -6,11 +6,11 @@ import {hashPassword} from '../backend/auth.mjs';
 
 // Run the actual Render entry point against the disposable Docker database.
 // Keep the frontend origin distinct to simulate the Vercel rewrite.
-export async function exerciseRender({connectionString,email,password}){
+export async function exerciseRender({connectionString,username,password}){
   const origin='https://review.example.org';
   const server=spawn(process.execPath,['backend/render.mjs'],{
     windowsHide:true,stdio:['ignore','pipe','inherit'],env:{...process.env,PORT:'0',RENDER:'',
-      ALLOWED_ORIGIN:origin,ADMIN_EMAIL:email,ADMIN_PASSWORD_HASH:await hashPassword(password),
+      ALLOWED_ORIGIN:origin,MASTER_KEY_HASH:await hashPassword(password),
       DATABASE_URL:connectionString,NODE_ENV:'production'}
   });
   try {
@@ -31,7 +31,7 @@ export async function exerciseRender({connectionString,email,password}){
     };
     await req('/healthz');
     await req('/api/studio/desk.js','GET',undefined,{},401);
-    const session=await req('/api/studio/login','POST',{email,password});
+    const session=await req('/api/studio/login','POST',{username,password});
     const setCookie=session.headers.get('set-cookie');
     for(const flag of ['HttpOnly','Secure','SameSite=Strict','Path=/api'])assert.ok(setCookie.includes(flag));
     const auth={cookie:setCookie.split(';')[0]};
@@ -49,9 +49,25 @@ export async function exerciseRender({connectionString,email,password}){
     const file=await req(admin+'/registrations/'+registrations[0].id+'/file','GET',undefined,auth);
     assert.deepEqual(Buffer.from(await file.arrayBuffer()),pdf);
     await req(admin,'DELETE',undefined,auth);
+    await req(path,'GET',undefined,{},404);
+    const bin='/api/admin/trash/entries/'+post.id;
+    assert.equal((await (await req(bin,'GET',undefined,auth)).json()).post.registrationCount,1);
+    await req(bin+'/restore','POST',undefined,auth);
+    await req(path,'GET',undefined,{},404);
+    const role=await (await req('/api/admin/roles','POST',{name:'Coordinator',grants:{product:'edit',consulting:'view'}},auth)).json();
+    const user=await (await req('/api/admin/editors','POST',{username:'lead',enabled:true,roleId:role.id},auth)).json();
+    const {token}=await (await req('/api/login','POST',{username:'lead',password:user.key})).json();
+    const member={authorization:'Bearer '+token};
+    await req('/api/admin/password','POST',{password},member);
+    await req(admin+'/permanent','DELETE',undefined,member,403);
+    await req('/api/admin/trash','GET',undefined,member,403);
+    await req('/api/admin/posts','GET',undefined,member);
+    await req('/api/admin/roles/'+role.id,'PUT',{name:'Paused',grants:{}},auth);
+    await req('/api/admin/posts','GET',undefined,member,401);
+    await req(admin+'/permanent','DELETE',undefined,auth);
     await req('/api/logout','POST',undefined,auth);
     await req('/api/studio/desk.js','GET',undefined,auth,401);
-    console.log('✓ Render startup, HTTPS session, participant upload, identical download and logout');
+    console.log('✓ Render startup, HTTPS session, participant upload, identical download, restore, permissions and logout');
   }finally{
     if(server.exitCode===null)server.kill();
   }

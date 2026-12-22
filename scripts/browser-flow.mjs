@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright-core';
 
-export async function exercise({origin,email,password}) {
+export async function exercise({origin,username,password}) {
   const browser=await chromium.launch(process.env.CHROME_PATH ? {executablePath:process.env.CHROME_PATH} : {channel:'chrome'});
   const errors=[];
   try {
@@ -15,7 +15,7 @@ export async function exercise({origin,email,password}) {
     }
     await visitor.setViewportSize({width:390,height:844});
     await admin.goto(origin+'/api/studio');
-    await admin.fill('#login [name="email"]',email);
+    await admin.fill('#login [name="username"]',username);
     await admin.fill('#login [name="password"]',password);
     await admin.click('#login button');
     await admin.waitForSelector('#entries > *');

@@ -1,4 +1,5 @@
 import {api,$,kinds,wings,studyTypes,el,date,postURL,phase} from '/api.js';
+import {initManagement,scopeLabel} from './management.js';
 import {initEditor} from './editor.js';
 import {initPeople} from './people.js';
 
@@ -32,18 +33,20 @@ function button(label,action,cls=''){
   return b;
 }
 function show(panel){
-  for(const node of ['desk','editor','roster','users'])$('#'+node).hidden=node!==panel;
+  for(const node of ['desk','editor','roster','users','trash','activity'])$('#'+node).hidden=node!==panel;
   notify();
   window.scrollTo({top:0,behavior:'instant'});
 }
-let group='all',entries=[],editor,people,me;
+let group='all',entries=[],editor,people,me,manage;
+const master=()=>me.role==='master';
+const canEdit=wing=>master()||me.grants[wing]==='edit';
 const filters={all:()=>true,events:p=>p.type==='event',learn:p=>studyTypes.includes(p.type),
   posts:p=>['blog','report','writeup'].includes(p.type)};
 function draw(){
   const match=$('#finder').value.toLowerCase().trim(),state=$('#state-filter').value;
   const rows=entries.filter(p=>filters[group]?.(p)&&(!$('#wing-filter').value||p.wing===$('#wing-filter').value));
-  const live=rows.filter(p=>p.published);
-  const stats=[['Published',live.length],['Drafts',rows.length-live.length],
+  const live=rows.filter(p=>p.published&&!p.hidden);
+  const stats=[['Published',live.length],['Drafts',rows.filter(p=>!p.published&&!p.hidden).length],
     ['Running',live.filter(p=>p.type==='event'&&phase(p)==='Running').length],
     ['Registrations',rows.reduce((total,p)=>total+p.registrationCount,0)]];
   if(['learn','posts'].includes(group))stats.length=2;
@@ -55,7 +58,7 @@ function draw(){
   const list=$('#entries');
   list.replaceChildren();
   for(const p of rows){
-    const status=p.published?'Published':'Draft';
+    const status=p.hidden?'Hidden':p.published?'Published':'Draft';
     const stage=p.type==='event'?phase(p):'';
     if(state && status!==state && stage!==state)continue;
     if(![p.title,p.author,kinds[p.type],p.settings.kind,wings[p.wing]].join(' ').toLowerCase().includes(match))continue;
@@ -64,17 +67,31 @@ function draw(){
     info.append(el('div',description.join(' · '),'fc-label'),el('h2',p.title),
       el('small',p.startsAt?date(p.startsAt,true)+' · '+(p.settings.mode||'In person'):'Updated '+date(p.updatedAt)));
     const actions=el('div',null,'fc-row');
-    if(p.published){
+    if(p.published&&!p.hidden){
       const a=el('a','View ↗');a.href=postURL(p);a.target='_blank';a.rel='noopener';actions.append(a);
     }
-    if(stage)actions.append(button('Attendance ('+p.registrationCount+')',()=>people.roster(p)));
-    actions.append(button('Edit',()=>editor.open(p)),
-      button('Duplicate',()=>editor.open(p,true)),
-      button('Delete',async()=>{
-        if(!confirm('Delete “'+p.title+'” permanently? This also deletes its attachments, registrations and submissions.'))return;
-        await request('posts/'+p.id,'DELETE');
-        await refresh('Entry deleted.');
+    else actions.append(button('Preview',()=>manage.preview(p,'posts/'+p.id+'/files')));
+    if(canEdit(p.wing)){
+      const path='posts/'+p.id;
+      if(stage)actions.append(button('Attendance ('+p.registrationCount+')',()=>people.roster(p)));
+      actions.append(button('Edit',()=>editor.open(p)),button('Duplicate',()=>editor.open(p,true)),
+        button(p.hidden?'Show':'Hide',async()=>{
+          if(p.hidden&&p.published&&!confirm('Make “'+p.title+'” public again?'))return;
+          await request(path,'PATCH',{hidden:!p.hidden});
+          await refresh(p.hidden?(p.published?'Entry visible.':'Moved back to drafts.'):'Hidden from visitors.');
+        }),
+        button('Move to trash',async()=>{
+          if(!confirm('Move “'+p.title+'” to trash? Only the master can restore it for the next 14 days.'))return;
+          await request(path,'DELETE');
+          await refresh('Moved to trash for 14 days.');
+        },'fc-danger'));
+      if(master())actions.append(button('Delete forever',async()=>{
+        if(!confirm('Permanently erase “'+p.title+'”, including all versions, files, participants and submissions? This skips the 14-day recovery period.'))return;
+        if(prompt('Type DELETE to confirm permanent removal.')!=='DELETE')return;
+        await request(path+'/permanent','DELETE');
+        await refresh('Permanently deleted.');
       },'fc-danger'));
+    }else actions.append(el('small','View only'));
     row.append(info,actions);list.append(row);
   }
   if(!list.childElementCount){
@@ -82,7 +99,9 @@ function draw(){
     const filtered=match||state||$('#wing-filter').value;
     empty.append(el('h2',filtered?'No matching entries':'Start your first entry'),
       el('p',filtered?'Change the search or filters to see more.':'Save a draft, preview it and publish when it’s ready.'));
-    if(!filtered){
+    if(!filtered&&$('#create').hidden){
+      empty.replaceChildren(el('h2','No entries available'),el('p','Ask the master for an editing role to create or change entries.'));
+    }else if(!filtered){
       const options={events:['event'],learn:studyTypes,posts:['blog','report','writeup'],all:['event','roadmap','course','blog']};
       const choices=el('div',null,'fc-row');
       for(const type of options[group]) choices.append(button('+ '+kinds[type],()=>editor.open({type})));
@@ -113,22 +132,31 @@ async function refresh(message='',saved){
 }
 async function start(){
   me=await request('me');
-  $('#role').textContent=me.wing?wings[me.wing]+' editor':'Master editor';
-  $('#account').textContent=me.email;
+  $('#role').textContent=me.roleName;
+  $('#account').textContent='@'+me.username;
+  $('#my-wings').textContent=master()?'All wings':scopeLabel(me.grants);
+  $('#create').hidden=!Object.keys(wings).some(canEdit);
   $('#wing-filter').add(new Option('All wings',''));
-  for(const [key,name] of Object.entries(wings))$('#wing-filter').add(new Option(name,key));
-  $('#wing-filter').hidden=!!me.wing;
-  $('#wing-filter').disabled=!!me.wing;
-  $('[data-group=users]').hidden=me.role!=='master';
+  for(const [key,name] of Object.entries(wings)){
+    if(master()||me.grants[key])$('#wing-filter').add(new Option(name,key));
+  }
+  $('#wing-filter').hidden=$('#wing-filter').options.length<=2;
+  for(const area of ['users','trash','activity'])$('[data-group='+area+']').hidden=!master();
   const ctx={me,notify,busy,button,show,request,refresh};
   editor=initEditor(ctx);
   people=initPeople(ctx);
+  manage=initManagement(ctx,people);
   for(const item of document.querySelectorAll('#tabs button')){
     item.onclick=()=>busy(item,async()=>{
       if(!editor.discard())return;
-      setGroup(item.dataset.group);
-      if(group==='users')await people.accounts();
-      else {show('desk');draw();}
+      if(filters[item.dataset.group]){
+        setGroup(item.dataset.group);
+        await refresh();
+      }else{
+        await manage[item.dataset.group]();
+        setGroup(item.dataset.group);
+      }
+
     });
   }
   $('#logout').onclick=e=>busy(e.currentTarget,async()=>{

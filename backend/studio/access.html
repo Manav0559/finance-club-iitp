@@ -14,10 +14,10 @@
       <div class="fc-heading" style="margin:0 0 16px"><div class="fc-label">Finance Club · IIT Patna</div>
         <button id="theme-toggle" type="button" class="btn" aria-label="Switch theme"></button></div>
       <h1>Club studio</h1>
-      <p>Sign in with your master or wing account.</p>
+      <p>Use your club username and password or temporary key.</p>
       <form id="login" method="post" action="/api/studio/login">
-        <label>Email address<input type="email" name="email" required autocomplete="username"></label>
-        <label>Password<input type="password" name="password" required autocomplete="current-password"></label>
+        <label>Username<input type="text" name="username" autocapitalize="none" spellcheck="false" maxlength="40" required autocomplete="username"></label>
+        <label>Password or key<input type="password" name="password" required autocomplete="current-password"></label>
         <button class="btn main">Sign in →</button>
       </form>
       <p role="alert" id="notice"></p>

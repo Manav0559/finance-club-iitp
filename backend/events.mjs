@@ -2,7 +2,7 @@ import {randomBytes} from 'node:crypto';
 import {digest} from './auth.mjs';
 import {single,uid,postFor,transaction,throttle} from './data.mjs';
 import {json,fail,attendee,bool,number,text,optional} from './validation.mjs';
-import {upload,download,enforceBudget} from './files.mjs';
+import {upload,download,enforceBudget,archiveSubmission} from './files.mjs';
 
 const newKey=()=>randomBytes(18).toString('base64url');
 function writable(p){
@@ -54,6 +54,7 @@ export async function submit(pool,post,req,ip,fileBudget) {
     if(!s.formats.includes(file.ext||'link')||file.payload?.length>s.limit*1024*1024)
       fail(409,'The submission rules changed. Reload the event.');
     const registration=await participant(tx,post.id,receipt);
+    if(s.replace)await archiveSubmission(tx,post.id,registration,'Participant');
     const result=await tx.query('INSERT INTO club.submissions AS sub(registration_id,filename,payload,href) VALUES($1,$2,$3,$4) '+
       'ON CONFLICT(registration_id) DO UPDATE SET filename=excluded.filename,payload=excluded.payload,href=excluded.href,'+
       "submitted_at=now() WHERE $5 AND sub.status='Pending' AND sub.feedback='' AND sub.score IS NULL AND sub.place IS NULL AND sub.public_label='' "+
