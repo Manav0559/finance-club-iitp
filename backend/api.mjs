@@ -8,6 +8,7 @@ import {list,save,detail} from './posts.mjs';
 import {register,submit,check,roster} from './events.mjs';
 import {attachment} from './files.mjs';
 import {studio} from './studio.mjs';
+import {review,inbox} from './feedback.mjs';
 
 export function createApp(pool,env=process.env,{readOnly=false}={}) {
   const auth=readOnly?null:accounts(pool,env);
@@ -32,6 +33,8 @@ export function createApp(pool,env=process.env,{readOnly=false}={}) {
       return auth.login(req,ip,path==='/api/studio/login');
     if(method==='GET' && (path==='/api/studio'||path.startsWith('/api/studio/')))
       return studio(path,await auth.identity(req));
+    if(path==='/api/review'||path==='/api/review.js')
+      return review(pool,req,path,ip,fileBudget);
 
     const admin=path.startsWith('/api/admin/')||path==='/api/logout';
     const actor=admin?await auth.identity(req):null;
@@ -41,6 +44,8 @@ export function createApp(pool,env=process.env,{readOnly=false}={}) {
       if(path==='/api/admin/me'&&method==='GET')return auth.profile(actor);
       if(path==='/api/admin/password'&&method==='POST')return auth.password(req,actor);
       if(actor.mustChange)fail(403,'Set a personal password before continuing.');
+      if(path==='/api/admin/feedback'||path.startsWith('/api/admin/feedback/'))
+        return inbox(pool,req,path,actor,origin);
       const match=path.match(/^\/api\/admin\/(editors|roles|activity)(?:\/([^/]+)(?:\/([^/]+))?)?$/);
       if(match)return access(pool,req,actor,...match.slice(1));
       const trash=path.match(/^\/api\/admin\/trash(?:\/([^/]+)\/([^/]+)(?:\/([^/]+))?)?$/);

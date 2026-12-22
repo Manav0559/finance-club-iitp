@@ -44,7 +44,8 @@ export async function enforceBudget(db,budget) {
   await db.query('SELECT pg_advisory_xact_lock(7280901)');
   const {used}=await single(db,'SELECT coalesce((SELECT sum(octet_length(payload)) FROM club.attachments),0) + '+
     'coalesce((SELECT sum(octet_length(payload)) FROM club.history),0) + '+
-    'coalesce((SELECT sum(octet_length(payload)) FROM club.submissions),0) AS used');
+    'coalesce((SELECT sum(octet_length(payload)) FROM club.submissions),0) + '+
+    'coalesce((SELECT sum(octet_length(screenshot)) FROM club.feedback),0) AS used');
   if(Number(used)>budget)fail(507,'Club file storage is full. Contact the organiser.');
 }
 

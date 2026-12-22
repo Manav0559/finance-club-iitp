@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<title>Website review · Finance Club IIT Patna</title>
+<link rel="icon" href="/assets/logo.svg">
+<script src="/theme.js"></script>
+<link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/club-ui.css">
+<style>
+  main.fc-main {max-width:790px;padding-block:32px 80px}
+  .fc-main h1 {font-size:clamp(2.4rem,6vw,4rem);margin:42px 0 14px}
+  .fc-main p {margin-bottom:24px}
+  .fc-main .brand {font-size:1.1rem}
+  .fc-main :is(form,fieldset)[hidden] {display:none}
+  .rating {display:grid;gap:7px;grid-template-columns:repeat(5,1fr);margin-top:8px}
+  .rating label {position:relative;cursor:pointer}
+  .rating input {position:absolute;inset:0;opacity:0;cursor:pointer}
+  .rating span {text-align:center;padding:10px 0;border:1px solid var(--line);border-radius:12px}
+  .rating input:checked+span {color:var(--bg);background:var(--green)}
+  .rating input:focus-visible+span {outline:2px solid var(--text);outline-offset:3px}
+  #response {padding-block:20px}
+  @media(max-width:600px){.fc-pair {grid-template-columns:1fr}.fc-main .fc-pane{padding:18px}.fc-main fieldset{padding:13px}}
+</style>
+<script type="module" src="/api/review.js"></script></head>
+<body class="fc-page">
+<main class="wrap fc-main">
+<div class="fc-heading"><a class="brand" href="/" target="_blank" rel="noreferrer"><img src="/assets/logo.svg" alt="" width="32" height="32">Finance Club IIT Patna</a>
+<button id="theme-toggle" type="button" class="btn" aria-label="Switch theme"></button></div>
+<div id="content"></div>
+<div role="status" id="response" tabindex="-1">Checking your invitation…</div>
+</main></body></html>

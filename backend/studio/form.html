@@ -1,0 +1,31 @@
+<div class="fc-label">Private website review</div>
+<h1>How did it go?</h1>
+<p>Share one observation at a time. Your report goes straight to the club’s master admin. <a href="/" target="_blank" rel="noreferrer">Open site ↗</a></p>
+<form class="fc-pane" autocomplete="off">
+  <div class="fc-label">01 &nbsp; Where you tested</div>
+  <div class="fc-pair">
+    <label>Page<select name="page" required></select></label>
+    <label>Section or wing (optional)<input name="location" maxlength="180" placeholder="E.g. Investing, stage 2"></label>
+    <label>Device<select name="device" required></select></label>
+    <label>Theme tested<select name="theme" required></select></label>
+  </div>
+  <label>Browser (optional)<input name="browser" maxlength="80" placeholder="E.g. Safari on iOS"></label>
+  <div class="fc-pair">
+    <fieldset><legend>Page rating</legend><small>1 Poor to 5 Excellent</small><div class="rating" id="rating"></div></fieldset>
+    <fieldset><legend id="device-label">Device experience</legend><small>1 Poor to 5 Excellent</small><div class="rating" id="experience"></div></fieldset>
+  </div>
+  <div class="fc-label">02 &nbsp; Your feedback</div>
+  <div class="fc-pair">
+    <label>Feedback type<select name="kind" required></select></label>
+    <label>Impact<select name="impact" required></select></label>
+  </div>
+  <fieldset id="bug" hidden disabled><legend>Reproduce the issue</legend>
+    <label>Steps you took<textarea name="steps" maxlength="1500" required></textarea></label>
+    <label>What did you expect?<textarea name="expected" maxlength="1000" required></textarea></label>
+  </fieldset>
+  <label><span id="prompt">What worked or could be better?</span><textarea name="message" rows="4" required maxlength="3000"></textarea></label>
+  <label>Screenshot (optional)<input type="file" accept="image/png,image/jpeg,image/webp" id="shot">
+    <small>PNG, JPEG or WebP up to 10 MB. Crop out personal details, passwords, private links and codes. The image will be compressed.</small></label>
+  <label>Your name or initials (optional)<input name="name" maxlength="70" placeholder="Leave blank to stay anonymous"></label>
+  <button class="btn main">Send feedback →</button>
+</form>

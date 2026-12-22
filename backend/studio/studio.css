@@ -70,6 +70,12 @@
 #roles .fc-item>div:first-child,#versions .fc-item>div:first-child {flex-basis:320px}
 #my-wings {margin-top:12px;line-height:1.6}
 #password {margin-top:14px}
+#feedback .fc-pane {display:grid;gap:12px;margin-bottom:18px}
+#feedback .fc-pane p {white-space:pre-wrap;margin:0 0 8px}
+#feedback .fc-pane .fc-label {margin-bottom:0}
+#feedback .tools select {flex:1 1 155px}
+#feedback .tools {margin-block:24px}
+#feedback .tools input {flex:1 1 100%}
 #permissions {gap:10px}
 #permissions label {grid-template-columns:1.25fr 1fr;align-items:center}
 #modal-body .fc-story {margin:0}

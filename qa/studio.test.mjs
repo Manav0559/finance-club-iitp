@@ -41,6 +41,43 @@ before(async()=>{
 });
 after(async()=>await app.close());
 
+test('private review invitations, master-only reports, screenshots and link revocation',async()=>{
+  const root='admin/feedback';
+  await call('GET',root,null,undefined,401);
+  await call('GET',root,wing,undefined,403);
+  const {url}=await call('GET',root,master);
+  const headers={'X-Receipt':url.split('#')[1]};
+  const open={action:'open'};
+  await call('POST','review',null,open,404);
+  const shell=await call('GET','review');
+  assert.match(shell.headers.get('x-robots-tag'),/noindex/);
+  assert.ok(!(await shell.text()).includes(headers['X-Receipt']));
+  assert.ok((await call('POST','review',null,open,200,headers)).form);
+  const data={action:'submit',page:'Events',rating:4,experience:2,device:'Phone',theme:'Light',kind:'Bug',
+    impact:'Minor',steps:'Open event',expected:'Title',message:'=example'};
+  const send=(status,change={})=>call('POST','review',null,{...data,...change},status,headers);
+  await send(400,{rating:0});
+  await send(415,{screenshot:'not a jpeg'});
+  await send(200);
+  const [r]=(await call('GET',root,master)).rows;
+  assert.equal(r.details.message,data.message);
+  await call('GET',root+'/'+r.number+'/image',wing,undefined,403);
+  await call('PATCH',root+'/'+r.number,wing,{status:'Resolved'},403);
+  await call('PATCH',root+'/'+r.number,master,{status:'Resolved'});
+  await call('POST',root+'/export',wing,{ids:[r.number]},403);
+  const file=await call('POST',root+'/export',master,{ids:[r.number]});
+  assert.match(file.headers.get('content-disposition'),/xlsx/);
+  await call('POST',root+'/link',master,{action:'pause'});
+  await send(404);
+  await call('POST',root+'/link',master,{action:'resume'});
+  await call('POST',root+'/link',master,{action:'replace'});
+  await send(404);
+  await migrate(app.db);
+  const latest=await call('GET',root,master);
+  assert.notEqual(latest.url,url);
+  assert.equal(latest.rows[0].status,'Resolved');
+});
+
 test('staff cookies require the configured origin for changes and expire on sign-out',async()=>{
   const res=await app.fetch(new Request(origin+'/api/studio/login',{method:'POST',
     headers:{Origin:origin,'Content-Type':'application/json'},body:JSON.stringify({username:app.username,password:app.password})}));

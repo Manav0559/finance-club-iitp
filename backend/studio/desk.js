@@ -2,6 +2,7 @@ import {api,$,kinds,wings,studyTypes,el,date,postURL,phase} from '/api.js';
 import {initManagement,scopeLabel} from './management.js';
 import {initEditor} from './editor.js';
 import {initPeople} from './people.js';
+import {initInbox} from './inbox.js';
 
 function notify(message='',error=false){
   const n=$('#notice');
@@ -33,7 +34,7 @@ function button(label,action,cls=''){
   return b;
 }
 function show(panel){
-  for(const node of ['desk','editor','roster','users','trash','activity'])$('#'+node).hidden=node!==panel;
+  for(const node of ['desk','editor','roster','users','trash','activity','feedback'])$('#'+node).hidden=node!==panel;
   notify();
   window.scrollTo({top:0,behavior:'instant'});
 }
@@ -141,11 +142,12 @@ async function start(){
     if(master()||me.grants[key])$('#wing-filter').add(new Option(name,key));
   }
   $('#wing-filter').hidden=$('#wing-filter').options.length<=2;
-  for(const area of ['users','trash','activity'])$('[data-group='+area+']').hidden=!master();
+  for(const area of ['users','trash','activity','feedback'])$('[data-group='+area+']').hidden=!master();
   const ctx={me,notify,busy,button,show,request,refresh};
   editor=initEditor(ctx);
   people=initPeople(ctx);
   manage=initManagement(ctx,people);
+  manage.feedback=initInbox(ctx);
   for(const item of document.querySelectorAll('#tabs button')){
     item.onclick=()=>busy(item,async()=>{
       if(!editor.discard())return;
